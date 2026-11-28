@@ -84,4 +84,6 @@ if (urlSalida) {
     await br.close();
   }
 }
+// el logo de la plantilla va en su propio paquete (en las demos se reemplaza y no se baja)
+if (urlSalida) { const {execFileSync} = await import('child_process'); console.log(execFileSync('python3', [new URL('./separar_logo.py', import.meta.url).pathname], {cwd: out}).toString().trim()); }
 console.log('LISTO', out);

@@ -1,18 +1,67 @@
-# demo — cómo trabajar en este repo
+# tuweeb · demo — cómo trabajamos
 
-El dueño del proyecto (Argentina, español rioplatense con voseo) NO es técnico. Hablarle en simple, sin jerga y anticipando los detalles.
-Las herramientas para exportar y armar el sitio están en `herramientas/` (ver su README). Todo se publica con GitHub Pages desde `main`.
+## Qué es
+tuweeb hace webs 3D para salones de fiestas infantiles: su logo en 3D, sus colores, combos, reservas online, invitaciones y un panel para organizarse. Ronaldo pone la idea y el rumbo; Claude hace todo lo técnico.
 
-## Pensar como especialista antes de tocar
-Ante cualquier problema (lentitud, peso, algo que se ve mal), primero preguntarme qué haría un especialista en 3D y en webs de este tipo, y hacer eso directamente, sin medir ni parchar de a poco hasta que me lo pidan. Medir solo para confirmar el resultado, no para encontrar el camino.
-Lo que un especialista haría siempre acá:
-- Preparar de antemano lo pesado (piezas 3D ya armadas, modelos comprimidos) y no construirlo al abrir el sitio.
-- Empezar a bajar lo pesado desde el primer segundo, en paralelo con el código.
-- Que el cargador muestre progreso real (nunca un contador clavado en 000).
-- Mirar los números en el celular y en la PC, en visita nueva (incógnito) y en visita repetida.
+## A dónde vamos
+Generar interés y conversación con salones de toda Latinoamérica, mostrándoles su web ya hecha con su marca. La venta es personal: primero el interés, después la charla o la reunión, después el cierre.
 
-## Regla: nada en modo prueba sobre el admin, las demos ni las webs de clientes
-Está prohibido publicar o desplegar experimentos, pruebas o ideas a medio terminar en el admin, en las demos (`demo-repo`, la fábrica, `demo.tuweeb.com`) ni en las webs de clientes (lo que ve un cliente o un salón). Lo que se publica ahí tiene que estar probado y ser algo que Ronaldo ya pidió dejar funcionando.
-- Probar siempre aparte: en local, con una copia o en una rama que no se publica. Nunca en `main` ni en el sistema (Apps Script) que usan las demos y los clientes.
-- Si una idea necesita verse en vivo, se pide permiso antes de publicarla y se deja apagada por defecto.
-- Si algo de prueba llegó a publicarse, sacarlo enseguida y avisarle a Ronaldo.
+## Cómo se ordena
+- **Máster** (un chat aparte): ideas, pruebas y decisiones. Nada llega acá sin pasar por ahí.
+- **pruebas** (repo `turnoxok/pruebas`, https://turnoxok.github.io/pruebas/): copia aislada de este repo, con su propia "PRUEBA - Fábrica tuweeb" de Google. Ahí se prueba todo antes.
+- **demo** (este repo): la fábrica de demos, el panel, las reservas y el admin. Solo entra lo probado en pruebas y aprobado por Ronaldo.
+- **Clientes** (un repo y un chat cada uno: planetaninos, quokka4): solo se trabaja para ese cliente y solo lo que ese cliente pidió.
+
+## Cómo se trabaja un salón (todo desde el admin)
+1. **Demo:** Ronaldo la crea con el logo del salón, elige los colores y se asegura de que quede presentable. Si no se mueve, se borra sola a los 7 días.
+2. **Envío:** se manda por WhatsApp (siempre el link con `?d=`) y se busca empezar una conversación.
+3. **Hablando:** si responde, pasa a este estado y ya no se borra sola.
+4. **Cliente:** si Ronaldo decide avanzar, con pago o sin pago (porque nota interés, se le ocurre algo distinto, es un amigo o un cliente desconfiado), lo pasa a cliente. Le carga un presupuesto a medida y el salón lo ve en su panel, en "Mi web". Desde ahí se trabaja en su repo y su chat.
+5. **Si no avanza:** se elimina su web.
+
+El admin está conectado al editor 3D y al panel del cliente. Ese circuito es el corazón del sistema.
+
+## Onda de trabajo
+- Hablar simple, corto y con voseo. Nada técnico.
+- Pensar como especialista y hacerlo bien de entrada, sin probar de a poco.
+- Antes de hacer algo, decir en una línea qué se entendió y qué no se va a tocar.
+- Si algo no está claro, hacer una sola pregunta. Nunca suponer.
+- Si se habla de "lo de otro chat" u "otro repo", preguntar cuál.
+- Decir que no cuando algo es riesgoso.
+
+## Palabras con significado fijo
+- **Apagar:** no se ve, pero queda guardado.
+- **Sacar / borrar:** se elimina.
+- **Probar:** en el repo pruebas, sin publicar acá.
+- **Publicar:** queda en vivo para todos.
+
+## Lo que anda no se toca
+La fábrica de demos, la web 3D, el panel, las reservas, la invitación y el admin se cambian solo si Ronaldo lo pidió y ya se probó en pruebas.
+Nada en modo prueba sobre el admin, las demos (`demo.tuweeb.com`, la fábrica) ni las webs de clientes. Si algo de prueba llegó a publicarse, se saca enseguida y se le avisa.
+
+## Herramientas
+Ronaldo diseña en CorelDRAW y Blender. Nada de Adobe. Nada de OpenAI ni de IA para generar diseños.
+
+## Nivel
+Producto de estudio profesional: fino, liviano y rápido en el celular. Lo pesado se prepara de antemano, el contador muestra progreso real (nunca clavado) y nada queda a medio terminar en vivo.
+Ante un problema de lentitud o peso: pensar qué haría un especialista en 3D y webs, y hacerlo. Medir en celular y PC, visita nueva y repetida, para confirmar.
+
+## Lo descartado
+- El autoservicio (que el salón arme y active su web solo).
+- Los fondos y diseños con IA.
+
+## Dónde vive cada cosa (para Claude)
+- Se publica con GitHub Pages desde `main` (dominio `demo.tuweeb.com`, archivo CNAME).
+- `editor.html`: el editor 3D. Su motor (dentro de `<textarea id="tpl-source">`) es el que genera `index.html` de las demos y lo que se publica en las webs de clientes desde el editor. **Todo arreglo del motor va en el editor**, si no se pierde al publicar.
+- `index.html`: la página única de todas las demos (`?d=<id>`), exportada del editor. `tema.js` le pone logo, colores y datos de cada salón.
+- `bk-full.*` (PC) y `bk-lite.*` (celu): piezas 3D ya armadas. `bk-*-logo.*`: el logo de la plantilla aparte (en las demos se reemplaza y no se baja). Herramientas en `herramientas/` (ver README).
+- Fábrica (Apps Script "Proyecto sin título", código en `fabrica/`): demos, pedidos, admin, reservas de clientes. Datos en Drive: carpetas `tuweeb-*` y la planilla Salones.
+- Link corto `demo.tuweeb.com/<id>` no es una página real (es `404.html` que redirige): WhatsApp no muestra la vista previa. Mandar siempre `?d=`.
+
+## Estado actual y pendientes
+- Pendiente: "Cliente" en el admin hoy significa "compró"; si se pasa sin pago corren cobros y vencimientos igual. No hay estado para "le estoy haciendo un avance".
+- Pendiente: que el link corto de cada demo sea una página real con el logo y el nombre del salón en la vista previa de WhatsApp.
+- Pendiente: probar publicar una web de cliente desde el editor con el motor nuevo.
+
+## Al terminar algo
+Si se decidió algo, se corrigió un error o algo quedó andando, se actualiza esta hoja en el momento y se le avisa a Ronaldo en una línea.

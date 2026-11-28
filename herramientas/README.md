@@ -19,4 +19,5 @@ Sirven para sacar del editor un sitio que abre rápido. Se usan desde el sandbox
 5. Commit y push (se publica con GitHub Pages desde `main`).
 
 Cada vez que cambia el editor o los modelos, repetir 3 y 4: las piezas armadas se regeneran solas.
+El logo de la plantilla queda en su propio paquete (`bk-*-logo`, lo hace `separar_logo.py` solo): en las demos se reemplaza por el del salón y no se baja.
 Si algún `bk-*` falta o no coincide, el sitio arma las piezas como siempre (más lento, pero anda).

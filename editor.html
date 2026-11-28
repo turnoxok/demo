@@ -4301,16 +4301,24 @@ const BK_P = {};
 const BK_M = {};
 window.__SVG_GEO = SVG_GEO;
 function bkUrl(u) { u = String(u || ""); if (u.slice(0, 5) !== "data:") return u; let h = 2166136261; u.split("").forEach(function (c) { h = Math.imul(h ^ c.charCodeAt(0), 16777619) &gt;&gt;&gt; 0; }); return "data:" + u.length + ":" + h.toString(36); }
+/* Baja un paquete de piezas ya armadas. "cuenta": sus bytes se muestran en el contador de carga. */
+function bkCargar(f, cuenta) {
+  if (!BK_P[f]) {
+    BK_P[f] = Promise.all([
+      fetch("./bk-" + f + ".json").then((r) =&gt; { if (!r.ok) throw new Error("sin bk"); return r.json(); }),
+      fetch("./bk-" + f + ".bin.gz").then((r) =&gt; { if (!r.ok) throw new Error("sin bk"); const B = { got: 0, tot: +(r.headers.get("content-length") || 0), fin: 0 }; if (cuenta) window.__bk = B; const cnt = new TransformStream({ transform(c, k) { B.got += c.byteLength; k.enqueue(c); } }); return new Response(r.body.pipeThrough(cnt).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); }),
+    ]).then((a) =&gt; { if (cuenta &amp;&amp; window.__bk) window.__bk.fin = 1; return { man: a[0], buf: a[1] }; }).catch(() =&gt; { if (cuenta) window.__bk = { got: 0, tot: 0, fin: 1 }; return null; });
+  }
+  return BK_P[f];
+}
 function bakedSvgGeo(key, lite) {
   if (typeof OBJECTS === "undefined" || typeof DecompressionStream === "undefined" || !window.fetch) return Promise.resolve(null);
   const t = lite ? "lite" : "full";
-  if (!BK_P[t]) {
-    BK_P[t] = Promise.all([
-      fetch("./bk-" + t + ".json").then((r) =&gt; { if (!r.ok) throw new Error("sin bk"); return r.json(); }),
-      fetch("./bk-" + t + ".bin.gz").then((r) =&gt; { if (!r.ok) throw new Error("sin bk"); return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); }),
-    ]).then((a) =&gt; ({ man: a[0], buf: a[1] })).catch(() =&gt; null);
-  }
-  return BK_P[t].then((d) =&gt; {
+  /* El logo de la plantilla va en un paquete aparte (bk-*-logo): en las demos se reemplaza por el logo del salón y no se baja.
+     Sitios armados antes de este cambio no tienen ese paquete: ahí se busca en el general, como siempre. */
+  const main = bkCargar(t, true);
+  const fuente = /logo-slogan\.svg/.test(key) ? bkCargar(t + "-logo", false).then((d) =&gt; (d &amp;&amp; d.man[key] ? d : main)) : main;
+  return fuente.then((d) =&gt; {
     if (!d || !d.man[key]) return null;
     const mk = t + "|" + key;
     if (BK_M[mk]) return BK_M[mk];
@@ -5558,6 +5566,8 @@ OBJECTS.forEach((obj) =&gt; {
 
 const IS_MOBILE_VIEW = typeof window !== "undefined" &amp;&amp; window.matchMedia &amp;&amp; window.matchMedia("(max-width: 768px)").matches;
 const IS_PHONE = IS_TOUCH_DEVICE || IS_MOBILE_VIEW;
+/* Las piezas 3D ya armadas (bk-*) se empiezan a bajar ya, en paralelo con todo lo demás (antes esperaban a que se montara la escena y el contador se clavaba en 59). */
+try { if (typeof OBJECTS !== "undefined" &amp;&amp; !/[?&amp;]q=/.test(window.location.search)) bakedSvgGeo("", IS_PHONE); } catch (e) {}
 /* Celular: cada luz (aunque esté apagada en esa pose) se calcula en cada píxel. Con muchas luces el teléfono se arrastra, así que se
    montan solo las MOBILE_LIGHTS más importantes (las más fuertes y las que más poses están prendidas). 0 = todas. */
 const LIGHT_KEEP = (() =&gt; {
@@ -7249,7 +7259,7 @@ function LoaderOverlay({ cfg, simulate, contained, onDone, onClose }) {
       last = now;
       const el = now - t0, L = live.current;
       /* si la carga se estanca (nada cambia en 8 s) recién ahí se deja de esperar; mientras avance, se espera a que estén todas las piezas 3D */
-      const sg = (L.progress | 0) + "|" + (window.__wbPend || 0) + "|" + (window.__wbStarted || 0) + "|" + Math.round((window.__wbWarmP || 0) * 20);
+      const BK = window.__bk; const sg = (L.progress | 0) + "|" + (window.__wbPend || 0) + "|" + (window.__wbStarted || 0) + "|" + Math.round((window.__wbWarmP || 0) * 20) + "|" + (BK ? Math.round(BK.got / 65536) + "/" + BK.fin : "-");
       if (sg !== sig) { sig = sg; sigT = now; }
       const stalled = now - sigT &gt; 8000;
       // progreso real de carga, pero sin avanzar más rápido que "duración mín." para que se llegue a ver la animación
@@ -7258,6 +7268,8 @@ function LoaderOverlay({ cfg, simulate, contained, onDone, onClose }) {
         /* el 99% eterno: la barra ahora también cuenta el armado de los objetos 3D y el calentamiento de la GPU (60% descarga / 40% armado) */
         const st0 = window.__wbStarted || 0;
         const bf = window.__wbWarm ? 1 : (st0 &gt; 0 ? (1 - (window.__wbPend || 0) / st0) * 0.5 : 0) + (window.__wbWarmP || 0) * 0.5;
+        /* la descarga de las piezas 3D ya armadas también es descarga: mitad modelos, mitad piezas (con sus bytes reales) */
+        if (BK &amp;&amp; !BK.fin) target = target * 0.5 + 50 * (BK.tot &gt; 0 ? Math.min(1, BK.got / BK.tot) : 0);
         target = target * 0.6 + 40 * Math.min(1, bf);
         if (target &gt; 99.5 &amp;&amp; !(window.__wbWarm &amp;&amp; L.progress &gt;= 100)) target = 99.5;
       }
@@ -9951,7 +9963,7 @@ function LoaderOverlay({ cfg, simulate, contained, onDone, onClose }) {
       last = now;
       const el = now - t0, L = live.current;
       /* si la carga se estanca (nada cambia en 8 s) recién ahí se deja de esperar; mientras avance, se espera a que estén todas las piezas 3D */
-      const sg = (L.progress | 0) + "|" + (window.__wbPend || 0) + "|" + (window.__wbStarted || 0) + "|" + Math.round((window.__wbWarmP || 0) * 20);
+      const BK = window.__bk; const sg = (L.progress | 0) + "|" + (window.__wbPend || 0) + "|" + (window.__wbStarted || 0) + "|" + Math.round((window.__wbWarmP || 0) * 20) + "|" + (BK ? Math.round(BK.got / 65536) + "/" + BK.fin : "-");
       if (sg !== sig) { sig = sg; sigT = now; }
       const stalled = now - sigT > 8000;
       // progreso real de carga, pero sin avanzar más rápido que "duración mín." para que se llegue a ver la animación
@@ -9960,6 +9972,8 @@ function LoaderOverlay({ cfg, simulate, contained, onDone, onClose }) {
         /* el 99% eterno: la barra ahora también cuenta el armado de los objetos 3D y el calentamiento de la GPU (60% descarga / 40% armado) */
         const st0 = window.__wbStarted || 0;
         const bf = window.__wbWarm ? 1 : (st0 > 0 ? (1 - (window.__wbPend || 0) / st0) * 0.5 : 0) + (window.__wbWarmP || 0) * 0.5;
+        /* la descarga de las piezas 3D ya armadas también es descarga: mitad modelos, mitad piezas (con sus bytes reales) */
+        if (BK && !BK.fin) target = target * 0.5 + 50 * (BK.tot > 0 ? Math.min(1, BK.got / BK.tot) : 0);
         target = target * 0.6 + 40 * Math.min(1, bf);
         if (target > 99.5 && !(window.__wbWarm && L.progress >= 100)) target = 99.5;
       }
