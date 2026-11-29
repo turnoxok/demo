@@ -55,6 +55,7 @@ Ante un problema de lentitud o peso: pensar qué haría un especialista en 3D y 
 - `editor.html`: el editor 3D. Su motor (dentro de `<textarea id="tpl-source">`) es el que genera `index.html` de las demos y lo que se publica en las webs de clientes desde el editor. **Todo arreglo del motor va en el editor**, si no se pierde al publicar.
 - `index.html`: la página única de todas las demos (`?d=<id>`), exportada del editor. `tema.js` le pone logo, colores y datos de cada salón.
 - `bk-full.*` (PC) y `bk-lite.*` (celu): piezas 3D ya armadas. `bk-*-logo.*`: el logo de la plantilla aparte (en las demos se reemplaza y no se baja). Herramientas en `herramientas/` (ver README).
+- El 3D base de las demos se edita desde el admin → «3D de las demos» (editor.html?base=1). «Guardar» lo guarda en Drive (tuweeb-proyectos3d/_base-demos.json) sin cambiar nada público; «Publicar» sube index.html y la base dentro de editor.html, con respaldo (etiqueta base-antes-…); «Volver» vuelve al último respaldo. No se publica si falta el logo de la plantilla, si la vista previa no es la de tuweeb o si el editor quedó con una demo cargada.
 - Fábrica (Apps Script "Proyecto sin título", código en `fabrica/`): demos, pedidos, admin, reservas de clientes. Datos en Drive: carpetas `tuweeb-*` y la planilla Salones.
 - Link corto `demo.tuweeb.com/<id>` no es una página real (es `404.html` que redirige): WhatsApp no muestra la vista previa. Mandar siempre `?d=`.
 

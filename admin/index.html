@@ -133,7 +133,7 @@ function pintarLista(){
     mas.style.display=l.length>MAX?'block':'none';mas.textContent='Ver más ('+(l.length-MAX)+')'};
   mas.onclick=function(){MAX+=60;pintar()};
   q.addEventListener('input',function(){BUSCA=q.value;MAX=60;guardarFil();pintar()});
-  app.replaceChildren(h('div',{class:'top'},h('h1',null,'Salones'),h('div',{style:'display:flex;gap:.4rem'},h('button',{class:'btn sm',onclick:altaSalon},'+ Salón'),h('button',{class:'btn sm line',onclick:ajustes},'Ajustes'))),
+  app.replaceChildren(h('div',{class:'top'},h('h1',null,'Salones'),h('div',{style:'display:flex;gap:.4rem'},h('button',{class:'btn sm',onclick:altaSalon},'+ Salón'),h('a',{class:'btn sm line',href:'../editor.html?base=1&tema=borrar#t='+encodeURIComponent(token),title:'Editar el 3D que usan todas las demos'},'3D de las demos'),h('button',{class:'btn sm line',onclick:ajustes},'Ajustes'))),
     h('div',{style:'margin:.2rem 0 .6rem'},q),aten,tabs,subs,aviso,box,mas);
   pintar()}
 function altaSalon(){
@@ -377,9 +377,9 @@ function ajustes(){
 }
 
 /* Link directo al editor de un salón (?ed=<demo>): si ya hay sesión se abre el editor con guardar y publicar; si no, se pide la clave y se vuelve solo. */
-var EDQ='';try{var _e=new URLSearchParams(location.search).get('ed')||'';if(/^[a-z0-9][a-z0-9-]{2,29}$/.test(_e.toLowerCase())){EDQ=_e.toLowerCase();sessionStorage.setItem('tw-ed',EDQ)}else EDQ=sessionStorage.getItem('tw-ed')||''}catch(e){}
+var EDQ='';try{var _e=new URLSearchParams(location.search).get('ed')||'';if(_e==='__base'||/^[a-z0-9][a-z0-9-]{2,29}$/.test(_e.toLowerCase())){EDQ=_e.toLowerCase();sessionStorage.setItem('tw-ed',EDQ)}else EDQ=sessionStorage.getItem('tw-ed')||''}catch(e){}
 function edBase(s){var w=String(s.web||'').trim();if(s.etapa==='cliente'&&w&&!/\s/.test(w)){if(!/^https?:\/\//i.test(w))w='https://'+w;return w.replace(/[?#].*$/,'').replace(/\/?$/,'/')+'editor.html'}return '../editor.html'}
-function irEditor(){if(!EDQ||!token)return false;try{sessionStorage.removeItem('tw-ed')}catch(e){}location.replace('../editor.html?d='+encodeURIComponent(EDQ)+'&v='+Math.floor(Date.now()/600000)+'#t='+encodeURIComponent(token));return true}
+function irEditor(){if(!EDQ||!token)return false;try{sessionStorage.removeItem('tw-ed')}catch(e){}if(EDQ==='__base'){location.replace('../editor.html?base=1&tema=borrar#t='+encodeURIComponent(token));return true}location.replace('../editor.html?d='+encodeURIComponent(EDQ)+'&v='+Math.floor(Date.now()/600000)+'#t='+encodeURIComponent(token));return true}
 if(token){if(!irEditor())lista()}else login();
 })();
 </script>
