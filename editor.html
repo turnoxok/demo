@@ -11880,7 +11880,7 @@ const adaptarBaseADemo = (P) => {
         }
         if (T.plano) {
           const bb = T.silBox && T.silBox();
-          extra.push(copia(o, o.id + "-logo", (o.label || "Logo") + " (logo plano)", { url: T.logo, ext: 0, bev: 0, shadows: false, shCast: false, lit: false, glow: 0 },
+          extra.push(copia(o, o.id + "-logo", (o.label || "Logo") + " (logo plano)", { url: T.logo, ext: 0, bev: 0, seg: 0, rev: false, revArc: 0, mat: "matte", matColor: "", shadows: false, shCast: false, lit: false, glow: 0 },
             (k) => { const sc = k.scale; let ks = 1, ox = 0, oy = 0; if (bb) { ks = bb.H / bb.bh; ox = (bb.W / 2 - bb.cx) / bb.bh * sc; oy = -(bb.H / 2 - bb.cy) / bb.bh * sc; } k.position = [k.position[0] + ox, k.position[1] + oy, k.position[2] + T.dzPlano * sc]; k.scale = sc * ks; }));
         }
       });
