@@ -11879,12 +11879,12 @@ const adaptarBaseADemo = (P) => {
         const hu = T.haloUrl && T.haloUrl(T.logo3d.aspect);
         if (hu && T.plano && T.silColor) {
           extra.push(copia(o, o.id + "-halo", (o.label || "Logo") + " (luz)", { url: hu, ext: 0, bev: 0, seg: 0, shadows: false, shCast: false, lit: false, glow: 0, mat: "matte" },
-            (k) => { const sc = k.scale; k.scale = sc * 0.95; k.position = [k.position[0], k.position[1], k.position[2] + 0.03 * sc]; }));
+            (k) => { const sc = k.scale; k.scale = sc * 0.95; const ex1 = +o.ext || 0; k.position = [k.position[0], k.position[1], k.position[2] + Math.max(0.03, ex1 / 2 + Math.min(ex1 * 0.45, (o.bev == null ? 0.3 : +o.bev) * 0.05) + 0.006) * sc]; }));
         }
         if (T.plano) {
           const bb = T.silBox && T.silBox();
-          extra.push(copia(o, o.id + "-logo", (o.label || "Logo") + " (logo plano)", { url: T.logo, ext: 0, bev: 0, seg: 0, rev: false, revArc: 0, mat: "matte", matColor: "", shadows: false, shCast: false, lit: false, glow: 0 },
-            (k) => { const sc = k.scale; let ks = 1, ox = 0, oy = 0; if (bb) { ks = bb.H / bb.bh; ox = (bb.W / 2 - bb.cx) / bb.bh * sc; oy = -(bb.H / 2 - bb.cy) / bb.bh * sc; } k.position = [k.position[0] + ox, k.position[1] + oy, k.position[2] + T.dzPlano * sc]; k.scale = sc * ks; }));
+          extra.push(copia(o, o.id + "-logo", (o.label || "Logo") + " (logo plano)", { url: T.logo, ext: 0, bev: 0, shadows: false, shCast: false, lit: false, glow: 0 },
+            (k) => { const sc = k.scale; let ks = 1, ox = 0, oy = 0; if (bb) { ks = bb.H / bb.bh; ox = (bb.W / 2 - bb.cx) / bb.bh * sc; oy = -(bb.H / 2 - bb.cy) / bb.bh * sc; } const ex0 = +o.ext || 0, dzL = Math.max(T.dzPlano, ex0 / 2 + Math.min(ex0 * 0.45, (o.bev == null ? 0.3 : +o.bev) * 0.05) + 0.012); k.position = [k.position[0] + ox, k.position[1] + oy, k.position[2] + dzL * sc]; k.scale = sc * ks; }));
         }
       });
       extra.forEach((n) => P.objects.push(n));
