@@ -2978,7 +2978,7 @@ function sampleObjectKeyframes(keyframes, progress) {
     bl: lerp(a.bl || 0, b.bl || 0, t),
     sm: a.sm || b.sm ? smokeLerp(a.sm, b.sm, t) : null,
     bn: a.bn || b.bn ? boneLerp(a.bn, b.bn, t) : null,
-    act: t &gt;= 0.999 ? (b.act || "") : (a.act || ""), at: t,
+    act: t &gt;= 0.999 ? (b.act || "") : (a.act || ""), vel: t &gt;= 0.999 ? (b.vel ?? 1) : (a.vel ?? 1), at: t,
     fade: fadeStateFor(a, b, t),
   };
 }
@@ -3993,7 +3993,8 @@ function animApplyClip(A, e, t, w, yaw) {
 function animWrap(a) { while (a &gt; Math.PI) a -= 2 * Math.PI; while (a &lt; -Math.PI) a += 2 * Math.PI; return a; }
 /* Cada cuadro: reposo + giros de la pose (huesos) + la acción encima, con fundido. "enEditor": en el editor las acciones de
    moverse se ven andar en el lugar aunque el personaje esté quieto, para poder elegirlas. */
-function animDrive(r, A, bn, act, at, g, inner, time, dt, enEditor) {
+function animDrive(r, A, bn, act, at, g, inner, time, dt, enEditor, vel) {
+  vel = vel &gt; 0 ? vel : 1;
   if (!A) { rigPose(r, bn); return; }
   const e = act ? animLoad(act) : null;
   let vx = 0, vz = 0;
@@ -4006,9 +4007,9 @@ function animDrive(r, A, bn, act, at, g, inner, time, dt, enEditor) {
   if ((act || "") !== A.cur) { A.cur = act || ""; A.w = Math.min(A.w, 0.3); }
   let target = 0, tt = 0;
   if (e) {
-    if (e.d.loco) { A.phase += dist &lt; hipH * 3 &amp;&amp; dist &gt; 0 ? dist / (e.d.loco * hipH) : (!moving &amp;&amp; enEditor ? dt / e.dur : 0); target = moving || enEditor ? 1 : 0; tt = (((A.phase % 1) + 1) % 1) * e.dur; }
+    if (e.d.loco) { A.phase += (dist &lt; hipH * 3 &amp;&amp; dist &gt; 0 ? dist / (e.d.loco * hipH) : (!moving &amp;&amp; enEditor ? dt / e.dur : 0)) * vel; target = moving || enEditor ? 1 : 0; tt = (((A.phase % 1) + 1) % 1) * e.dur; }
     else if (e.d.seg) { target = 1; tt = at &gt; 0 ? Math.min(1, at) * e.dur : (enEditor ? (time % e.dur) : 0); }
-    else { target = 1; tt = (time + A.t0) % e.dur; }
+    else { target = 1; A.lt = (A.lt || 0) + dt * vel; tt = (A.lt + A.t0) % e.dur; }
   }
   A.w += (target - A.w) * Math.min(1, dt * 6);
   A.order.forEach((k) =&gt; { A.bones[k].quaternion.copy(A.restL[k]); });
@@ -4032,7 +4033,7 @@ function SceneObjectModel({ data }) {
   const { groupRef, fade, hasFade, live } = useObjectTransformRef(data.keyframes, false, false, data);
   const rigR = useRef(null), animR = useRef(null);   // personaje con huesos: giros por pose + acción (correr, saludar…)
   useEffect(() =&gt; { rigR.current = data.rig ? rigFind(scene) : null; animR.current = data.rig ? animRig(scene) : null; }, [scene, data.rig]);
-  useFrame((state, delta) =&gt; { if (rigR.current &amp;&amp; live.current) animDrive(rigR.current, animR.current, live.current.bn, live.current.act, live.current.at, groupRef.current, scene, state.clock.elapsedTime, Math.min(delta, 0.1), false); });
+  useFrame((state, delta) =&gt; { if (rigR.current &amp;&amp; live.current) animDrive(rigR.current, animR.current, live.current.bn, live.current.act, live.current.at, groupRef.current, scene, state.clock.elapsedTime, Math.min(delta, 0.1), false, live.current.vel); });
   useEffect(() =&gt; {
     scene.traverse((child) =&gt; {
       if (child.isMesh) {
@@ -8266,7 +8267,7 @@ function sampleObjectTransform(transformsByStage, progress, stages, easings) {
     bl: lerp(ta.bl || 0, tb.bl || 0, t),
     sm: ta.sm || tb.sm ? smokeLerp(ta.sm, tb.sm, t) : null,
     bn: ta.bn || tb.bn ? boneLerp(ta.bn, tb.bn, t) : null,
-    act: t >= 0.999 ? (tb.act || "") : (ta.act || ""), at: t,
+    act: t >= 0.999 ? (tb.act || "") : (ta.act || ""), vel: t >= 0.999 ? (tb.vel ?? 1) : (ta.vel ?? 1), at: t,
   }, fadeStateFor(ta, tb, t));
 }
 
@@ -8792,7 +8793,7 @@ function ObjectPreviewModel({ obj, fade }) {
   const rigR = useRef(null), animR = useRef(null), gR = useRef(null);
   useEffect(() => { animR.current = obj.rig ? animRig(scene) : null; }, [scene, obj.rig]);
   useEffect(() => { rigR.current = obj.rig ? rigFind(scene) : null; if (rigR.current) RIG_FOUND[obj.id] = Object.fromEntries(RIG_BONES.map(([k]) => [k, rigR.current.bones[k] ? rigR.current.bones[k].name : false])); else delete RIG_FOUND[obj.id]; }, [scene, obj.rig, obj.id]);
-  useFrame((state, delta) => { if (rigR.current) animDrive(rigR.current, animR.current, obj.bn, obj.act, obj.at, gR.current, scene, state.clock.elapsedTime, Math.min(delta, 0.1), true); });
+  useFrame((state, delta) => { if (rigR.current) animDrive(rigR.current, animR.current, obj.bn, obj.act, obj.at, gR.current, scene, state.clock.elapsedTime, Math.min(delta, 0.1), true, obj.vel); });
   useEffect(() => {
     scene.traverse((child) => {
       if (child.isMesh) {
@@ -10488,7 +10489,7 @@ function generateObjectsCode(objects, transformsByKf, stages, easings) {
     const kfLines = stages.map((kf, idx) => {
       const t = transforms[kf.id] || { position: [0, 0, 0], scale: 1, rotationY: 0, hidden: false, fadeDir: "ltr" };
       const easing = idx === 0 ? "smooth" : (easings[idx - 1] || "smooth");
-      return `      { progress: ${roundProgress(kf.progress)}, easing: "${easing}", position: ${fmtVec(t.position)}, scale: ${fmtNum(t.scale)}, rotationY: ${fmtNum(t.rotationY)}, hidden: ${t.hidden ? "true" : "false"}, fadeDir: "${t.fadeDir || "ltr"}"${t.sx != null && t.sx !== 1 ? `, sx: ${fmtNum(t.sx)}` : ""}${t.sy != null && t.sy !== 1 ? `, sy: ${fmtNum(t.sy)}` : ""}${t.rv != null && t.rv !== 1 ? `, rv: ${fmtNum(t.rv)}` : ""}${t.rz ? `, rz: ${fmtNum(t.rz)}` : ""}${t.rx ? `, rx: ${fmtNum(t.rx)}` : ""}${t.tk ? `, tk: ${fmtNum(t.tk)}` : ""}${t.lh ? `, lh: ${fmtNum(t.lh)}` : ""}${t.bl ? `, bl: ${fmtNum(t.bl)}` : ""}${o.type === "smoke" ? `, sm: ${JSON.stringify(Object.fromEntries(Object.entries({ ...defaultSmokeParams(), ...(t.sm || {}) }).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * 1000) / 1000 : v])))}` : ""}${o.type === "light" ? `, lt: ${fmtVec(t.lt || [0, 0, 0])}, li: ${fmtNum(t.li ?? 1)}` : ""}${o.rig && t.bn ? (() => { const bo = {}; Object.keys(t.bn).forEach((k) => { const v = t.bn[k]; if (v && (v.x || v.y || v.z)) bo[k] = [Math.round((v.x || 0) * 100) / 100, Math.round((v.y || 0) * 100) / 100, Math.round((v.z || 0) * 100) / 100]; }); return Object.keys(bo).length ? `, bn: ${JSON.stringify(bo)}` : ""; })() : ""}${o.rig && t.act ? `, act: ${JSON.stringify(t.act)}` : ""}${o.type === "shape" ? `, sh: ${JSON.stringify(Object.fromEntries(Object.entries({ ...defaultShapeParams(), ...(t.sh || {}) }).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * 10000) / 10000 : v])))}` : ""} },`;
+      return `      { progress: ${roundProgress(kf.progress)}, easing: "${easing}", position: ${fmtVec(t.position)}, scale: ${fmtNum(t.scale)}, rotationY: ${fmtNum(t.rotationY)}, hidden: ${t.hidden ? "true" : "false"}, fadeDir: "${t.fadeDir || "ltr"}"${t.sx != null && t.sx !== 1 ? `, sx: ${fmtNum(t.sx)}` : ""}${t.sy != null && t.sy !== 1 ? `, sy: ${fmtNum(t.sy)}` : ""}${t.rv != null && t.rv !== 1 ? `, rv: ${fmtNum(t.rv)}` : ""}${t.rz ? `, rz: ${fmtNum(t.rz)}` : ""}${t.rx ? `, rx: ${fmtNum(t.rx)}` : ""}${t.tk ? `, tk: ${fmtNum(t.tk)}` : ""}${t.lh ? `, lh: ${fmtNum(t.lh)}` : ""}${t.bl ? `, bl: ${fmtNum(t.bl)}` : ""}${o.type === "smoke" ? `, sm: ${JSON.stringify(Object.fromEntries(Object.entries({ ...defaultSmokeParams(), ...(t.sm || {}) }).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * 1000) / 1000 : v])))}` : ""}${o.type === "light" ? `, lt: ${fmtVec(t.lt || [0, 0, 0])}, li: ${fmtNum(t.li ?? 1)}` : ""}${o.rig && t.bn ? (() => { const bo = {}; Object.keys(t.bn).forEach((k) => { const v = t.bn[k]; if (v && (v.x || v.y || v.z)) bo[k] = [Math.round((v.x || 0) * 100) / 100, Math.round((v.y || 0) * 100) / 100, Math.round((v.z || 0) * 100) / 100]; }); return Object.keys(bo).length ? `, bn: ${JSON.stringify(bo)}` : ""; })() : ""}${o.rig && t.act ? `, act: ${JSON.stringify(t.act)}` : ""}${o.rig && t.act && t.vel != null && t.vel !== 1 ? `, vel: ${fmtNum(t.vel)}` : ""}${o.type === "shape" ? `, sh: ${JSON.stringify(Object.fromEntries(Object.entries({ ...defaultShapeParams(), ...(t.sh || {}) }).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * 10000) / 10000 : v])))}` : ""} },`;
     }).join("\n");
     if (o.type === "text") {
       return `  {
@@ -13483,6 +13484,7 @@ function App() {
   const stageIndex = stagesComputed.findIndex((s) => s.id === activeStage);
 
   const setObjBone = (id, fn) => setObjectTransformsByKf((prev) => { const ts = prev[id] || {}; const cur = ts[activeStage] || defaultObjectTransform(); const bn = fn({ ...(cur.bn || {}) }); return { ...prev, [id]: { ...ts, [activeStage]: { ...cur, bn } } }; });
+  const setObjVel = (id, vel) => setObjectTransformsByKf((prev) => { const ts = prev[id] || {}; const cur = ts[activeStage] || defaultObjectTransform(); return { ...prev, [id]: { ...ts, [activeStage]: { ...cur, vel } } }; });
   const setObjAct = (id, act) => setObjectTransformsByKf((prev) => { const ts = prev[id] || {}; const cur = ts[activeStage] || defaultObjectTransform(); return { ...prev, [id]: { ...ts, [activeStage]: { ...cur, act } } }; });
   const setBoneAxis = (boneKey, axis, value) => {
     if (section === "objects" && selObj && selObj.rig) { setObjBone(selObj.id, (bn) => ({ ...bn, [boneKey]: { ...(bn[boneKey] || { x: 0, y: 0, z: 0 }), [axis]: value } })); return; }
@@ -15443,6 +15445,7 @@ function App() {
                         {Object.keys(ANIM_LIB).map((k) => <option key={k} value={k}>{ANIM_LIB[k].label}</option>)}
                       </select>
                     </div>
+                    {(((objectTransformsByKf[selObj.id] || {})[activeStage] || {}).act || "") && <Slider label="Velocidad (1 = normal)" min={0.3} max={2} step={0.05} value={((objectTransformsByKf[selObj.id] || {})[activeStage] || {}).vel ?? 1} onChange={(v) => setObjVel(selObj.id, v)} />}
                     <div style={{ fontSize: 11, opacity: 0.7, marginBottom: 6 }}>La hace hasta la pose siguiente. Correr y subir escalera van al ritmo de lo que avanza (giralo en la pose para que mire hacia donde va); saltar hace un salto en ese tramo; las demás se repiten solas.</div>
                     <div className="tools">
                       <Btn icon="copy" title="Copia los giros del lado izquierdo al derecho (espejo)" onClick={() => setObjBone(selObj.id, (bn) => { BONE_DEFS.forEach(([key]) => { if (key[0] !== "l" || !/^l[A-Z]/.test(key)) return; const v = bn[key] || { x: 0, y: 0, z: 0 }; bn["r" + key.slice(1)] = { x: v.x, y: -v.y || 0, z: -v.z || 0 }; }); return bn; })}>Espejar izq → der</Btn>
