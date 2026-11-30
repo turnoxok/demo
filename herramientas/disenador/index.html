@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tuweeb · Diseñador</title>
+<style>
+:root{--bg:#f6f4fb;--card:#fff;--ink:#1f1b2e;--mute:#6d6880;--line:#e4e0ee;--vio:#7343C4;--vio2:#efe8fb}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.app{display:flex;flex-direction:column;height:100vh;max-width:980px;margin:0 auto}
+header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card)}
+.brand{font-weight:800;letter-spacing:.04em;color:var(--vio);margin-right:6px}
+input[type=text]{flex:1;min-width:180px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit}
+button,.btn{border:0;border-radius:10px;padding:8px 12px;font:inherit;font-weight:600;cursor:pointer;background:var(--vio);color:#fff;white-space:nowrap}
+.sec{background:var(--vio2);color:var(--vio)}button:disabled{opacity:.5;cursor:default}
+.info{font-size:12px;color:var(--mute);width:100%}
+#chat{flex:1;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:85%;padding:10px 12px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}
+.m.yo{align-self:flex-end;background:var(--vio);color:#fff;border-bottom-right-radius:4px}
+.m.ia{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.m img{display:block;max-width:100%;border-radius:10px;margin-top:8px}
+.chip{display:inline-flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;background:#e9f8ee;color:#1d7a3a;border-radius:8px;padding:4px 8px}
+.chip button{padding:2px 8px;font-size:12px;background:#fff;color:#1d7a3a}
+footer{border-top:1px solid var(--line);background:var(--card);padding:10px 12px}
+#adj{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}#adj span{position:relative}#adj img{height:54px;border-radius:8px;border:1px solid var(--line)}
+#adj b{position:absolute;top:-6px;right:-6px;background:#333;color:#fff;border-radius:50%;width:18px;height:18px;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.comp{display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;min-height:46px;max-height:180px;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:12px;font:inherit}
+.espera{font-size:13px;color:var(--mute);padding:0 12px 6px}
+</style></head><body>
+<div class="app">
+<header>
+  <span class="brand">TUWEEB · DISEÑADOR</span>
+  <input type="text" id="link" placeholder="Link del editor (…/editor.html) o del .json del proyecto">
+  <button id="bAbrir">Abrir</button>
+  <label class="btn sec">Subir .json<input type="file" id="fJson" accept=".json,application/json" hidden></label>
+  <button class="sec" id="bBajar">Bajar .json</button>
+  <button class="sec" id="bNueva">Nueva charla</button>
+  <div id="claveBox" style="display:none;width:100%;gap:8px"><input type="text" id="clave" placeholder="Pegá la clave de OpenAI (sk-…). Se guarda una sola vez en la fábrica."><button id="bClave">Guardar clave</button></div>
+  <div class="info" id="info">Sin proyecto. Pegá el link del editor del salón (o tocá Abrir con el campo vacío para el 3D de las demos).</div>
+</header>
+<div id="chat"></div>
+<div class="espera" id="espera"></div>
+<footer>
+  <div id="adj"></div>
+  <div class="comp">
+    <label class="btn sec" title="Adjuntar imagen">📎<input type="file" id="fImg" accept="image/*" multiple hidden></label>
+    <textarea id="msg" placeholder="Charlá con el diseñador: ideas, cambios, «mostrame cómo quedaría»… (podés pegar capturas con Ctrl+V)"></textarea>
+    <button id="bEnviar">Enviar</button>
+  </div>
+</footer>
+</div>
+<script src="./motor.js?v=2"></script>
+<script>
+const $=id=>document.getElementById(id);
+const MODELO_TXT='gpt-6.2-astra', MODELO_IMG='gpt-image-2.5-sunburst';
+const CHARLA=`
+CÓMO TRABAJAMOS: hablás con Ronaldo, diseñador gráfico y dueño de tuweeb (no es programador). Escribile corto, simple y con voseo. Charlamos primero: proponé ideas, mostrá opciones, preguntá lo que haga falta, y si sirve generá una imagen para mostrar cómo quedaría (tenés la herramienta de imágenes). NO cambies la escena hasta que él lo confirme («dale», «hacelo», «aplicalo»). Cuando confirme, devolvé los cambios.
+Respondé SIEMPRE con un JSON válido, sin texto fuera:
+{"mensaje":"lo que le decís","cambios":null}
+y cuando él confirmó:
+{"mensaje":"qué hiciste","cambios":{"cambios":[{"id":"obj-…","x":..,"y":..,"z":..,"giro":..,"escala":..,"color":"#..","oculto":false,"borrar":false}],"agregar":[ piezas nuevas en el formato de construcción; con "grupo":"id" van dentro de ese grupo y con posiciones relativas ],"ambiente":{ solo lo que cambie },"luces":[ spots nuevos ]}}
+En "cambios" va solo lo que cambia de cada objeto. Los objetos con "padre" tienen posición relativa a su grupo. "escala" es el valor final. "borrar" saca el objeto con todo lo que tiene adentro. No toques lo que no te pidió. Si te pasa una captura, mirala con atención: es cómo se ve hoy.
+
+BLOQUES (usalos mucho): son la pieza estrella de tuweeb, se ven como juguete premium y pesan poco. Para torres, pilares, muros, escaleras, castillos, almenas, bancos, letras grandes, marcos, cercos y bases de juegos, preferí SIEMPRE bloques antes que un svg. Un juego bien hecho suele ser un svg (tobogán curvo, cúpula, tubo) apoyado sobre una estructura de bloques.
+- Coordenadas en la grilla: x y z en encastres (0,42 m), y en placas (0,23 m). La pieza [p,x,y,z,giro,color] ocupa desde (x,z) hacia +x y +z; con giro 1 o 3 se cambian ancho y fondo.
+- Apilado: y del de arriba = y del de abajo + alto del de abajo (b22/b24/b12/b14/cub/cun/cab: 2 · placas p y tapas t/tej/mte/pis: 1 · cil 3 · rue 5 · ven/bar 6 · pue 8 · tun 8 · tbc 9 · esc 10 · arc6 10 · arc8 12 · tbg 17). Igual el sistema asienta solo lo que quede flotando o metido adentro de otro.
+- Muros prolijos: hiladas trabadas (cada fila corrida 1 encastre o medio ladrillo respecto de la de abajo), como una pared de verdad. Rematá arriba con tapas lisas (t22/t12) o almenas alternadas.
+- Torre: 4 bloques b22 haciendo un anillo de 4×4 encastres por hilada, trabando las esquinas en cada fila; techo con tej/cab o cúpula svg.
+- Escalera de bloques: cada escalón un b24 (o p24) que sube 1 hilada y avanza 1 encastre; o la pieza esc.
+- Combiná 2–4 colores de la paleta del salón alternando hiladas o piezas: queda alegre sin verse desordenado.
+- Para cambiar una estructura de bloques que ya existe: en "cambios" mandá {"id":"…","bloques":[ la lista COMPLETA nueva ]} (la ves en el resumen). Para pintar todo de un color alcanza con "color".
+- Un objeto de bloques = una estructura (hasta ~150 piezas). Las piezas van relativas al objeto: su x,y,z en metros ubica toda la estructura.`;
+
+/* conexión con la fábrica (la clave de OpenAI vive ahí) */
+const FAB={api:'',token:''};
+(function(){const m=/[#&]t=([^&]+)/.exec(location.hash);if(m){try{localStorage.setItem('tuweeb_admin_token',decodeURIComponent(m[1]))}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
+  try{FAB.token=localStorage.getItem('tuweeb_admin_token')||sessionStorage.getItem('tuweeb_admin_token')||''}catch(e){}})();
+async function fab(a,d){const r=await fetch(FAB.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:a,token:FAB.token},d||{}))});const j=await r.json();
+  if(j&&j.sesion){try{localStorage.removeItem('tuweeb_admin_token')}catch(e){}throw new Error('La sesión del admin venció: entrá de nuevo desde el admin.')}if(!j||!j.ok)throw new Error((j&&j.mensaje)||'No se pudo.');return j.data}
+async function openai(body){if(!FAB.api)throw new Error('Abrí el diseñador desde el admin (botón «Diseñador»).');
+  const p=await fab('adminIAPedir',{body:JSON.stringify(body)});const t0=Date.now();
+  while(Date.now()-t0<8*60000){await new Promise(r=>setTimeout(r,3000));const v=await fab('adminIAVer',{id:p.id});
+    if(v.status==='completed')return v;if(v.status==='failed'||v.status==='cancelled'||v.status==='incomplete')throw new Error('OpenAI no pudo terminar ('+v.status+').')}
+  throw new Error('OpenAI tardó demasiado. Probá de nuevo.')}
+(async()=>{if(!FAB.token)return;try{const c=await fetch('../../crear/config.json').then(r=>r.json());FAB.api=c.fabrica||''}catch(e){}
+  if(FAB.api)try{const e=await fab('adminIAEstado');if(!e.configurada)$('claveBox').style.display='flex'}catch(e){}})();
+$('bClave').onclick=async()=>{try{await fab('adminIAClave',{clave:$('clave').value.trim()});$('clave').value='';$('claveBox').style.display='none';decir({t:'Clave guardada. Ya podés charlar.'})}catch(e){decir({t:'No pude guardar la clave: '+e.message})}};
+
+/* estado: proyecto, charla e historial de cambios, guardados por proyecto */
+let P={nombre:'',link:'',base:null,cur:null,hist:[],resp:null,msgs:[],necesitaResumen:true},ADJ=[],USO=0;
+function DB(){return new Promise((ok,mal)=>{const r=indexedDB.open('tuweeb-disenador',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>ok(r.result);r.onerror=()=>mal(r.error)})}
+async function guardar(){if(!P.nombre)return;try{const db=await DB();db.transaction('p','readwrite').objectStore('p').put(P,P.nombre);localStorage.setItem('disenador-ultimo',P.nombre)}catch(e){}}
+async function leer(n){try{const db=await DB();return await new Promise(ok=>{const r=db.transaction('p').objectStore('p').get(n);r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)})}catch(e){return null}}
+function info(){$('info').textContent=P.cur?`Proyecto: ${P.nombre} · ${P.cur.objects.length} objetos${P.hist.length?' · '+P.hist.length+' cambio(s) aplicados (bajá el .json para verlos en el editor)':''}${USO?' · pedidos en esta sesión: '+USO:''}`:'Sin proyecto.'}
+function burbuja(m){const d=document.createElement('div');d.className='m '+(m.yo?'yo':'ia');d.textContent=m.t||'';
+  (m.imgs||[]).forEach(u=>{const i=document.createElement('img');i.src=u;d.appendChild(i)});
+  if(m.cambio){const c=document.createElement('div');c.className='chip';c.innerHTML='✓ Cambios aplicados <button>Deshacer</button>';c.querySelector('button').onclick=deshacer;d.appendChild(c)}
+  $('chat').appendChild(d);$('chat').scrollTop=$('chat').scrollHeight}
+function pintar(){$('chat').innerHTML='';if(!P.msgs.length)burbuja({t:P.cur?'Proyecto abierto. Contame qué querés hacer: lo charlamos y, cuando me digas «dale», lo aplico.':'Pegá arriba el link del editor del salón y tocá Abrir.'});P.msgs.forEach(burbuja);info()}
+function decir(m){P.msgs.push(m);burbuja(m);guardar()}
+
+async function abrirProyecto(link){
+  let j=null,nombre='';
+  if(!link){link='../../editor.html';nombre='3D de las demos'}
+  const u=new URL(link,location.href);nombre=nombre||(u.hostname+u.pathname).replace(/\/(editor\.html|index\.html)?$/,'');
+  if(/\.json(\?|$)/.test(u.pathname)) j=await fetch(u.href+(u.search?'&':'?')+'v='+Date.now()).then(r=>{if(!r.ok)throw new Error('No encontré el archivo.');return r.json()});
+  else{let h=u.href;if(!/\.html$/.test(u.pathname))h=h.replace(/\/?$/,'/')+'editor.html';
+    const t=await fetch(h+'?v='+Date.now()).then(r=>{if(!r.ok)throw new Error('No encontré el editor en ese link.');return r.text()});
+    const m=/id="embedded-project-b64"[^>]*>([\s\S]*?)<\/script>/.exec(t);if(!m||!m[1].trim())throw new Error('Ese editor no tiene un proyecto guardado adentro. Bajá el .json desde el editor y subilo acá.');
+    j=JSON.parse(decodeURIComponent(escape(atob(m[1].trim()))))}
+  return {j,nombre,link}}
+async function usar({j,nombre,link}){const prev=await leer(nombre);
+  if(prev&&prev.cur&&confirm('Ya tenías una charla con «'+nombre+'». ¿La sigo? (Cancelar = empezar de nuevo con el proyecto recién abierto)'))P=prev;
+  else P={nombre,link,base:j,cur:JSON.parse(JSON.stringify(j)),hist:[],resp:null,msgs:[],necesitaResumen:true};
+  $('link').value=link&&!/disenador-ia\/archivos/.test(link)?link:'';pintar();guardar()}
+$('bAbrir').onclick=async()=>{try{espera('Abriendo…');await usar(await abrirProyecto($('link').value.trim()))}catch(e){decir({t:'No pude abrirlo: '+e.message})}finally{espera('')}};
+$('fJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());await usar({j,nombre:f.name.replace(/\.json$/,''),link:''})}catch(x){decir({t:'Ese archivo no es un proyecto del editor.'})}e.target.value=''};
+$('bBajar').onclick=()=>{if(!P.cur)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(P.cur,null,1)],{type:'application/json'}));a.download=(P.nombre.split(/[\/·]/).filter(Boolean).pop()||'proyecto').trim().replace(/\s+/g,'-')+'-modificado.json';a.click()};
+$('bNueva').onclick=()=>{if(!P.cur)return;if(!confirm('¿Empezar una charla nueva? Los cambios ya aplicados se mantienen.'))return;P.resp=null;P.msgs=[];P.necesitaResumen=true;pintar();guardar()};
+function deshacer(){if(!P.hist.length)return;P.cur=P.hist.pop();P.necesitaResumen=true;decir({t:'Deshice el último cambio.'});info()}
+
+/* adjuntos: botón, pegar y arrastrar */
+function pintarAdj(){$('adj').innerHTML='';ADJ.forEach((u,i)=>{const s=document.createElement('span');s.innerHTML='<img><b>✕</b>';s.querySelector('img').src=u;s.querySelector('b').onclick=()=>{ADJ.splice(i,1);pintarAdj()};$('adj').appendChild(s)})}
+function aDataURL(file,max=1400){return new Promise(ok=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',0.86))};im.src=r.result};r.readAsDataURL(file)})}
+async function sumar(files){for(const f of files)if(f.type.startsWith('image/'))ADJ.push(await aDataURL(f));pintarAdj()}
+$('fImg').onchange=e=>{sumar(e.target.files);e.target.value=''};
+document.addEventListener('paste',e=>{const fs=[...(e.clipboardData||{}).items||[]].filter(i=>i.kind==='file').map(i=>i.getAsFile());if(fs.length){e.preventDefault();sumar(fs)}});
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();sumar(e.dataTransfer.files)});
+
+function espera(t){$('espera').textContent=t}
+function sacar(t){const i=t.indexOf('{'),j=t.lastIndexOf('}');if(i<0||j<i)return null;try{return JSON.parse(t.slice(i,j+1))}catch(e){return null}}
+async function enviar(){const t=$('msg').value.trim();if(!t&&!ADJ.length)return;if(!P.cur){decir({t:'Primero abrí un proyecto (arriba).'});return}
+  const imgs=ADJ.slice();decir({yo:1,t,imgs});$('msg').value='';ADJ=[];pintarAdj();$('bEnviar').disabled=true;espera('El diseñador está pensando…');
+  try{const c=[];if(P.necesitaResumen||!P.resp)c.push({type:'input_text',text:(P.resp?'La escena quedó así ahora:\n':'Esta es la escena que vamos a trabajar (ya existe, no se arma de cero):\n')+Motor.resumen(P.cur)});
+    imgs.forEach(u=>c.push({type:'input_image',image_url:u}));c.push({type:'input_text',text:t||'(mirá la imagen)'});
+    const body={model:MODELO_TXT,input:P.resp?[{role:'user',content:c}]:[{role:'developer',content:MANUAL_EDITOR+'\n'+CHARLA},{role:'user',content:c}],store:true,tools:[{type:'image_generation',model:MODELO_IMG,size:'1536x1024'}],tool_choice:'auto'};
+    if(P.resp)body.previous_response_id=P.resp;
+    const d=await openai(body);P.resp=d.id||P.resp;P.necesitaResumen=false;USO++;
+    const tx=[],ims=[];for(const it of(d.output||[])){if(it.type==='message')for(const x of(it.content||[]))if(x.type==='output_text')tx.push(x.text);if(it.type==='image_generation_call'&&it.result)ims.push('data:image/png;base64,'+it.result)}
+    const R=sacar(tx.join('\n'));let m={t:R&&R.mensaje!=null?R.mensaje:tx.join('\n').trim(),imgs:ims};
+    if(R&&R.cambios&&typeof R.cambios==='object'){const r=Motor.aplicar(P.cur,R.cambios);if(r.acomodados)m.t+=`\n(Acomodé ${r.acomodados} bloque(s) que quedaban flotando o encimados.)`;P.hist.push(P.cur);if(P.hist.length>15)P.hist.shift();P.cur=r.q;P.necesitaResumen=true;m.cambio=1}
+    decir(m)}catch(e){decir({t:'No pude: '+e.message})}finally{$('bEnviar').disabled=false;espera('');info()}}
+$('bEnviar').onclick=enviar;$('msg').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))enviar()});
+
+(async()=>{const n=localStorage.getItem('disenador-ultimo');const p=n&&await leer(n);if(p){P=p;$('link').value=p.link&&!/disenador-ia\/archivos/.test(p.link)?p.link:''}pintar()})();
+window.__dis={estado:()=>({proyecto:P.nombre,objetos:P.cur&&P.cur.objects.length,cambios:P.hist.length,fab:!!FAB.api,msgs:P.msgs.length})};
+</script>
+</body></html>

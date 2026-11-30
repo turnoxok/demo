@@ -133,7 +133,7 @@ function pintarLista(){
     mas.style.display=l.length>MAX?'block':'none';mas.textContent='Ver más ('+(l.length-MAX)+')'};
   mas.onclick=function(){MAX+=60;pintar()};
   q.addEventListener('input',function(){BUSCA=q.value;MAX=60;guardarFil();pintar()});
-  app.replaceChildren(h('div',{class:'top'},h('h1',null,'Salones'),h('div',{style:'display:flex;gap:.4rem'},h('button',{class:'btn sm',onclick:altaSalon},'+ Salón'),h('a',{class:'btn sm line',href:'../editor.html?base=1&tema=borrar#t='+encodeURIComponent(token),title:'Editar el 3D que usan todas las demos'},'3D de las demos'),h('button',{class:'btn sm line',onclick:ajustes},'Ajustes'))),
+  app.replaceChildren(h('div',{class:'top'},h('h1',null,'Salones'),h('div',{style:'display:flex;gap:.4rem'},h('button',{class:'btn sm',onclick:altaSalon},'+ Salón'),h('a',{class:'btn sm line',href:'../editor.html?base=1&tema=borrar#t='+encodeURIComponent(token),title:'Editar el 3D que usan todas las demos'},'3D de las demos'),h('a',{class:'btn sm line',href:'../herramientas/disenador/#t='+encodeURIComponent(token),title:'Charlá con la IA para cambiar el 3D de cualquier proyecto'},'Diseñador IA'),h('button',{class:'btn sm line',onclick:ajustes},'Ajustes'))),
     h('div',{style:'margin:.2rem 0 .6rem'},q),aten,tabs,subs,aviso,box,mas);
   pintar()}
 function altaSalon(){
