@@ -10475,6 +10475,8 @@ function reparentObject(objects, tfByKf, stages, id, parentId) {
 }
 function generateObjectsCode(objects, transformsByKf, stages, easings) {
   transformsByKf = composeGroups(objects, transformsByKf, stages);
+  /* lo que está apagado con el ojito en el editor tampoco va al sitio */
+  objects = objects.filter((o) => o.visible !== false);
   objects = objects.filter((o) => o.type === "text" || o.type === "shape" || o.type === "light" || o.type === "smoke" || o.type === "confetti" || o.type === "balloons" || o.type === "bricks" || o.type === "pinwheel" || o.type === "sparkler" || (o.url && o.url.trim()));
   const fmtNum = (n) => (Math.abs(n) < 0.0001 ? 0 : Math.round(n * 1000) / 1000);
   const fmtVec = (v) => `[${v.map(fmtNum).join(", ")}]`;
