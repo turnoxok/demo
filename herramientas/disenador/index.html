@@ -77,8 +77,11 @@ async function fab(a,d){const r=await fetch(FAB.api,{method:'POST',headers:{'Con
   if(j&&j.sesion){try{localStorage.removeItem('tuweeb_admin_token')}catch(e){}throw new Error('La sesión del admin venció: entrá de nuevo desde el admin.')}if(!j||!j.ok)throw new Error((j&&j.mensaje)||'No se pudo.');return j.data}
 async function openai(body){if(!FAB.api)throw new Error('Abrí el diseñador desde el admin (botón «Diseñador»).');
   const p=await fab('adminIAPedir',{body:JSON.stringify(body)});const t0=Date.now();
-  while(Date.now()-t0<8*60000){await new Promise(r=>setTimeout(r,3000));const v=await fab('adminIAVer',{id:p.id});
-    if(v.status==='completed')return v;if(v.status==='failed'||v.status==='cancelled'||v.status==='incomplete')throw new Error('OpenAI no pudo terminar ('+v.status+').')}
+  P.pend=p.id;guardar();let fallas=0;
+  while(Date.now()-t0<10*60000){await new Promise(r=>setTimeout(r,3000));let v;
+    try{v=await fab('adminIAVer',{id:p.id});fallas=0}catch(e){if(!(e instanceof TypeError)||++fallas>8)throw e;espera('Se cortó la conexión un momento, sigo esperando…');continue}
+    espera('El diseñador está pensando…');
+    if(v.status==='completed'){P.pend=null;return v}if(v.status==='failed'||v.status==='cancelled'||v.status==='incomplete')throw new Error('OpenAI no pudo terminar ('+v.status+').')}
   throw new Error('OpenAI tardó demasiado. Probá de nuevo.')}
 (async()=>{if(!FAB.token)return;try{const c=await fetch('../../crear/config.json').then(r=>r.json());FAB.api=c.fabrica||''}catch(e){}
   if(FAB.api)try{const e=await fab('adminIAEstado');if(!e.configurada)$('claveBox').style.display='flex'}catch(e){}})();
@@ -99,10 +102,12 @@ function decir(m){P.msgs.push(m);burbuja(m);guardar()}
 
 async function abrirProyecto(link){
   let j=null,nombre='';
-  if(!link){link='../../editor.html';nombre='3D de las demos'}
+  if(!link){link='../../editor.html?base=1';nombre='3D de las demos'}
   const u=new URL(link,location.href);nombre=nombre||(u.hostname+u.pathname).replace(/\/(editor\.html|index\.html)?$/,'');
   if(/\.json(\?|$)/.test(u.pathname)) j=await fetch(u.href+(u.search?'&':'?')+'v='+Date.now()).then(r=>{if(!r.ok)throw new Error('No encontré el archivo.');return r.json()});
-  else{let h=u.href;if(!/\.html$/.test(u.pathname))h=h.replace(/\/?$/,'/')+'editor.html';
+  else if(/[?&]base=1/.test(u.search)&&FAB.api&&FAB.token&&u.origin===location.origin){const d=await fab('adminBaseLeer');
+    if(d&&d.existe&&d.texto)j=JSON.parse(d.texto);else throw new Error('Todavía no hay una base guardada de las demos.');nombre='3D de las demos (lo guardado)'}
+  else{let h=u.origin+u.pathname;if(!/\.html$/.test(u.pathname))h=h.replace(/\/?$/,'/')+'editor.html';
     const t=await fetch(h+'?v='+Date.now()).then(r=>{if(!r.ok)throw new Error('No encontré el editor en ese link.');return r.text()});
     const m=/id="embedded-project-b64"[^>]*>([\s\S]*?)<\/script>/.exec(t);if(!m||!m[1].trim())throw new Error('Ese editor no tiene un proyecto guardado adentro. Bajá el .json desde el editor y subilo acá.');
     j=JSON.parse(decodeURIComponent(escape(atob(m[1].trim()))))}
@@ -137,7 +142,7 @@ async function enviar(){const t=$('msg').value.trim();if(!t&&!ADJ.length)return;
     const tx=[],ims=[];for(const it of(d.output||[])){if(it.type==='message')for(const x of(it.content||[]))if(x.type==='output_text')tx.push(x.text);if(it.type==='image_generation_call'&&it.result)ims.push('data:image/png;base64,'+it.result)}
     const R=sacar(tx.join('\n'));let m={t:R&&R.mensaje!=null?R.mensaje:tx.join('\n').trim(),imgs:ims};
     if(R&&R.cambios&&typeof R.cambios==='object'){const r=Motor.aplicar(P.cur,R.cambios);if(r.acomodados)m.t+=`\n(Acomodé ${r.acomodados} bloque(s) que quedaban flotando o encimados.)`;P.hist.push(P.cur);if(P.hist.length>15)P.hist.shift();P.cur=r.q;P.necesitaResumen=true;m.cambio=1}
-    decir(m)}catch(e){decir({t:'No pude: '+e.message})}finally{$('bEnviar').disabled=false;espera('');info()}}
+    decir(m)}catch(e){decir({t:/fetch/i.test(e.message)?'Se cortó la conexión con la fábrica. Mandá el mensaje de nuevo.':'No pude: '+e.message})}finally{$('bEnviar').disabled=false;espera('');info()}}
 $('bEnviar').onclick=enviar;$('msg').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))enviar()});
 
 (async()=>{const n=localStorage.getItem('disenador-ultimo');const p=n&&await leer(n);if(p){P=p;$('link').value=p.link&&!/disenador-ia\/archivos/.test(p.link)?p.link:''}pintar()})();

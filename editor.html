@@ -2978,6 +2978,7 @@ function sampleObjectKeyframes(keyframes, progress) {
     bl: lerp(a.bl || 0, b.bl || 0, t),
     sm: a.sm || b.sm ? smokeLerp(a.sm, b.sm, t) : null,
     bn: a.bn || b.bn ? boneLerp(a.bn, b.bn, t) : null,
+    act: t &gt;= 0.999 ? (b.act || "") : (a.act || ""), at: t,
     fade: fadeStateFor(a, b, t),
   };
 }
@@ -3879,6 +3880,147 @@ function boneLerp(a, b, t) {
   });
   return out;
 }
+/* Acciones de personajes (animaciones Mixamo): correr, subir escalera, saltar, sentado, saludar, bailar.
+   Cada pose de un personaje puede tener una "acción" que hace desde esa pose hasta la siguiente. Correr y escalera van al
+   ritmo de lo que avanza el personaje (no patina), saltar hace un salto en el tramo y las demás se repiten solas.
+   Las animaciones se pasan al esqueleto del personaje por giros relativos al reposo (sirve aunque el muñeco sea distinto). */
+const ANIM_BASE = "./assets/anim/";
+const ANIM_GIRO = false;
+const ANIM_LIB = {
+  correr: { f: "Running", loco: 2.3, label: "Correr" },
+  escalera: { f: "Running_Up_Stairs", loco: 1.3, label: "Subir escalera" },
+  saltar: { f: "Jump", seg: true, label: "Saltar" },
+  sentado: { f: "Sitting_Clap", label: "Sentado aplaudiendo" },
+  saludar: { f: "Waving", label: "Saludar" },
+  bailar: { f: "Swing_Dancing", label: "Bailar" },
+  bailar2: { f: "Swing_Dancing_1", label: "Bailar 2" },
+};
+const ANIM_CACHE = {};
+function animLoad(name) {
+  const d = ANIM_LIB[name];
+  if (!d) return null;
+  let e = ANIM_CACHE[name];
+  if (!e) {
+    e = ANIM_CACHE[name] = { ready: false };
+    fetch(ANIM_BASE + d.f + ".json").then((r) =&gt; r.json()).then((C) =&gt; {
+      const tr = {};
+      C.tracks.forEach((t) =&gt; { const p = t.n.split("."); (tr[p[0]] = tr[p[0]] || {})[p[1]] = { t: t.t, v: t.v }; });
+      const order = Object.keys(C.rest), restWS = {};
+      order.forEach((n) =&gt; { const r = C.rest[n], q = new THREE.Quaternion().fromArray(r.q); restWS[n] = r.par &amp;&amp; restWS[r.par] ? restWS[r.par].clone().multiply(q) : q; });
+      const restWSi = {}; order.forEach((n) =&gt; { restWSi[n] = restWS[n].clone().invert(); });
+      const SW = {}; order.forEach((n) =&gt; { SW[n] = new THREE.Quaternion(); });
+      Object.assign(e, { ready: true, C, tr, order, restWSi, SW, dur: C.dur || 1, d });
+    }).catch(() =&gt; { delete ANIM_CACHE[name]; });
+  }
+  return e.ready ? e : null;
+}
+function animIdx(T, t) {
+  if (t &lt;= T[0]) return [0, 0];
+  const n = T.length - 1;
+  if (t &gt;= T[n]) return [n, 0];
+  let lo = 0, hi = n;
+  while (hi - lo &gt; 1) { const m = (lo + hi) &gt;&gt; 1; if (T[m] &lt;= t) lo = m; else hi = m; }
+  return [lo, (t - T[lo]) / ((T[lo + 1] - T[lo]) || 1)];
+}
+function animRig(scene) {
+  scene.updateWorldMatrix(true, true);
+  const key = (n) =&gt; String(n || "").replace(/[:\s]/g, "");
+  const bones = {};
+  scene.traverse((o) =&gt; { if (o.isBone &amp;&amp; /mixamorig/i.test(o.name)) bones[key(o.name)] = o; });
+  if (!bones.mixamorigHips) return null;
+  const inv = new THREE.Matrix4().copy(scene.matrixWorld).invert();
+  const rootQi = new THREE.Quaternion(); scene.getWorldQuaternion(rootQi); rootQi.invert();
+  const depth = (b) =&gt; { let d = 0; for (let p = b.parent; p; p = p.parent) d++; return d; };
+  const order = Object.keys(bones).sort((a, b) =&gt; depth(bones[a]) - depth(bones[b]));
+  const restL = {}, restM = {}, par = {}, parQ = {}, tmpL = {}, M = {}, posM = {};
+  order.forEach((k) =&gt; {
+    const b = bones[k], q = new THREE.Quaternion();
+    restL[k] = b.quaternion.clone(); b.getWorldQuaternion(q); restM[k] = rootQi.clone().multiply(q);
+    const pk = b.parent &amp;&amp; key(b.parent.name);
+    if (pk &amp;&amp; bones[pk]) par[k] = pk; else { const pq = new THREE.Quaternion(); if (b.parent) b.parent.getWorldQuaternion(pq); parQ[k] = rootQi.clone().multiply(pq); }
+    tmpL[k] = new THREE.Quaternion(); M[k] = new THREE.Quaternion();
+    posM[k] = new THREE.Vector3(); b.getWorldPosition(posM[k]); posM[k].applyMatrix4(inv);
+  });
+  const hip = bones.mixamorigHips, hipM = new THREE.Vector3();
+  hip.getWorldPosition(hipM); hipM.applyMatrix4(inv);
+  const MpInv = new THREE.Matrix4().multiplyMatrices(inv, hip.parent.matrixWorld).invert();
+  return { bones, order, restL, restM, par, parQ, tmpL, M, posM, corr: {}, hipM, hipRest: hip.position.clone(), MpInv, phase: 0, w: 0, cur: "", yaw: 0, t0: Math.random() * 10, prev: null };
+}
+const _aY = new THREE.Vector3(0, 1, 0), _aq3 = new THREE.Quaternion(), _aq = new THREE.Quaternion(), _aq2 = new THREE.Quaternion(), _av = new THREE.Vector3(), _av2 = new THREE.Vector3(), _ae = new THREE.Euler();
+function animCorr(A, e) {
+  const C = e.C, SP = {}, RW = {};
+  e.order.forEach((n) =&gt; { const r = C.rest[n]; RW[n] = new THREE.Quaternion().fromArray(r.q); if (r.par &amp;&amp; RW[r.par]) { RW[n].premultiply(RW[r.par]); SP[n] = new THREE.Vector3().fromArray(r.p).applyQuaternion(RW[r.par]).add(SP[r.par]); } else SP[n] = new THREE.Vector3(); });
+  const out = {};
+  A.order.forEach((k) =&gt; {
+    const kids = e.order.filter((n) =&gt; C.rest[n].par === k &amp;&amp; A.posM[n]), fin = (n) =&gt; /Index|Middle|Ring|Pinky|Thumb/.test(n);
+    const c = kids.find((n) =&gt; !fin(n) &amp;&amp; !/Left|Right/.test(n.slice(9))) || kids.find((n) =&gt; !fin(n)) || kids.find((n) =&gt; /Middle1$/.test(n)) || kids[0];
+    if (!c || !SP[k] || !SP[c]) return;
+    const dk = A.posM[c].clone().sub(A.posM[k]), ds = SP[c].clone().sub(SP[k]);
+    if (dk.lengthSq() &lt; 1e-10 || ds.lengthSq() &lt; 1e-10) return;
+    out[k] = new THREE.Quaternion().setFromUnitVectors(dk.normalize(), ds.normalize());
+  });
+  return out;
+}
+function animApplyClip(A, e, t, w, yaw) {
+  _aq3.setFromAxisAngle(_aY, yaw || 0);
+  const CR = A.corr[e.d.f] || (A.corr[e.d.f] = animCorr(A, e));
+  const C = e.C, tr = e.tr, SW = e.SW;
+  e.order.forEach((n) =&gt; {
+    const r = C.rest[n], tk = tr[n] &amp;&amp; tr[n].quaternion;
+    let ql;
+    if (tk) { const [i, a] = animIdx(tk.t, t); const out = [0, 0, 0, 1]; THREE.Quaternion.slerpFlat(out, 0, tk.v, i * 4, tk.v, Math.min(i + 1, tk.t.length - 1) * 4, a); ql = _aq.fromArray(out); }
+    else ql = _aq.fromArray(r.q);
+    if (r.par &amp;&amp; SW[r.par]) SW[n].copy(SW[r.par]).multiply(ql); else SW[n].copy(ql);
+  });
+  A.order.forEach((k) =&gt; {
+    const b = A.bones[k], pM = A.par[k] ? A.M[A.par[k]] : A.parQ[k];
+    if (SW[k] &amp;&amp; e.restWSi[k]) {
+      _aq.copy(SW[k]).multiply(e.restWSi[k]); if (CR[k]) _aq.multiply(CR[k]); _aq.multiply(A.restM[k]).premultiply(_aq3);   // giro del modelo, relativo al reposo
+      _aq2.copy(pM).invert().multiply(_aq);
+      b.quaternion.slerp(_aq2, w);
+    }
+    A.M[k].copy(pM).multiply(b.quaternion);
+  });
+  const hp = tr.mixamorigHips &amp;&amp; tr.mixamorigHips.position, hr = C.rest.mixamorigHips;
+  if (hp &amp;&amp; hr &amp;&amp; hr.p[1]) {
+    const [i, a] = animIdx(hp.t, t), j = Math.min(i + 1, hp.t.length - 1);
+    const y = hp.v[i * 3 + 1] + (hp.v[j * 3 + 1] - hp.v[i * 3 + 1]) * a;
+    _av.copy(A.hipM); _av.y += (y - hr.p[1]) * (A.hipM.y / hr.p[1]); _av.applyQuaternion(_aq3);
+    _av.applyMatrix4(A.MpInv);
+    A.bones.mixamorigHips.position.lerp(_av, w);
+  }
+}
+function animWrap(a) { while (a &gt; Math.PI) a -= 2 * Math.PI; while (a &lt; -Math.PI) a += 2 * Math.PI; return a; }
+/* Cada cuadro: reposo + giros de la pose (huesos) + la acción encima, con fundido. "enEditor": en el editor las acciones de
+   moverse se ven andar en el lugar aunque el personaje esté quieto, para poder elegirlas. */
+function animDrive(r, A, bn, act, at, g, inner, time, dt, enEditor) {
+  if (!A) { rigPose(r, bn); return; }
+  const e = act ? animLoad(act) : null;
+  let vx = 0, vz = 0;
+  if (g) { g.getWorldPosition(_av2); if (A.prev) { vx = _av2.x - A.prev.x; vz = _av2.z - A.prev.z; } else A.prev = new THREE.Vector3(); A.prev.copy(_av2); }
+  const dist = Math.hypot(vx, vz), hipH = Math.max(0.05, A.hipM.y * (g ? g.getWorldScale(_av).y : 1));
+  if (dist &gt; hipH * 3) { vx = vz = 0; }   // salto de pose (corte), no es caminar
+  const k = Math.min(1, dt * 4), ivd = dt &gt; 0 ? 1 / dt : 0;
+  A.vx = (A.vx || 0) + (vx * ivd - (A.vx || 0)) * k; A.vz = (A.vz || 0) + (vz * ivd - (A.vz || 0)) * k;   // velocidad suavizada (el scroll llega a saltos)
+  const moving = Math.hypot(A.vx, A.vz) &gt; 0.25 * hipH;
+  if ((act || "") !== A.cur) { A.cur = act || ""; A.w = Math.min(A.w, 0.3); }
+  let target = 0, tt = 0;
+  if (e) {
+    if (e.d.loco) { A.phase += dist &lt; hipH * 3 &amp;&amp; dist &gt; 0 ? dist / (e.d.loco * hipH) : (!moving &amp;&amp; enEditor ? dt / e.dur : 0); target = moving || enEditor ? 1 : 0; tt = (((A.phase % 1) + 1) % 1) * e.dur; }
+    else if (e.d.seg) { target = 1; tt = at &gt; 0 ? Math.min(1, at) * e.dur : (enEditor ? (time % e.dur) : 0); }
+    else { target = 1; tt = (time + A.t0) % e.dur; }
+  }
+  A.w += (target - A.w) * Math.min(1, dt * 6);
+  A.order.forEach((k) =&gt; { A.bones[k].quaternion.copy(A.restL[k]); });
+  A.bones.mixamorigHips.position.copy(A.hipRest);
+  rigPose(r, bn);
+  /* Mirar hacia donde va: por ahora lo decide la pose (giro del personaje); queda listo para activarlo. */
+  let want = 0;
+  if (ANIM_GIRO &amp;&amp; e &amp;&amp; e.d.loco &amp;&amp; moving &amp;&amp; g) { g.getWorldQuaternion(_aq); _ae.setFromQuaternion(_aq, "YXZ"); want = animWrap(Math.atan2(A.vx, A.vz) - _ae.y); }
+  A.yaw += animWrap(want - A.yaw) * Math.min(1, dt * 5);
+  if (e &amp;&amp; A.w &gt; 0.01) animApplyClip(A, e, tt, A.w, A.yaw);
+
+}
 function useClonedScene(src) {
   const scene = useMemo(() =&gt; cloneModelScene(src), [src]);
   useEffect(() =&gt; () =&gt; { scene.traverse((n) =&gt; { if (n.isMesh &amp;&amp; n.material) (Array.isArray(n.material) ? n.material : [n.material]).forEach((m) =&gt; m.dispose()); }); }, [scene]);
@@ -3888,9 +4030,9 @@ function SceneObjectModel({ data }) {
   const { scene: srcScene } = useGLTF(data.url);
   const scene = useClonedScene(srcScene);
   const { groupRef, fade, hasFade, live } = useObjectTransformRef(data.keyframes, false, false, data);
-  const rigR = useRef(null);   // personaje con huesos: giros por pose
-  useEffect(() =&gt; { rigR.current = data.rig ? rigFind(scene) : null; }, [scene, data.rig]);
-  useFrame(() =&gt; { if (rigR.current &amp;&amp; live.current) rigPose(rigR.current, live.current.bn); });
+  const rigR = useRef(null), animR = useRef(null);   // personaje con huesos: giros por pose + acción (correr, saludar…)
+  useEffect(() =&gt; { rigR.current = data.rig ? rigFind(scene) : null; animR.current = data.rig ? animRig(scene) : null; }, [scene, data.rig]);
+  useFrame((state, delta) =&gt; { if (rigR.current &amp;&amp; live.current) animDrive(rigR.current, animR.current, live.current.bn, live.current.act, live.current.at, groupRef.current, scene, state.clock.elapsedTime, Math.min(delta, 0.1), false); });
   useEffect(() =&gt; {
     scene.traverse((child) =&gt; {
       if (child.isMesh) {
@@ -8124,6 +8266,7 @@ function sampleObjectTransform(transformsByStage, progress, stages, easings) {
     bl: lerp(ta.bl || 0, tb.bl || 0, t),
     sm: ta.sm || tb.sm ? smokeLerp(ta.sm, tb.sm, t) : null,
     bn: ta.bn || tb.bn ? boneLerp(ta.bn, tb.bn, t) : null,
+    act: t >= 0.999 ? (tb.act || "") : (ta.act || ""), at: t,
   }, fadeStateFor(ta, tb, t));
 }
 
@@ -8630,13 +8773,26 @@ const EnvSettingsCtx = React.createContext({ enabled: false, intensity: 1, rig: 
 //@@use rigFind
 //@@use rigPose
 //@@use boneLerp
+//@@use ANIM_BASE
+//@@use ANIM_GIRO
+//@@use ANIM_LIB
+//@@use ANIM_CACHE
+//@@use animLoad
+//@@use animIdx
+//@@use animRig
+//@@use _aY
+//@@use animCorr
+//@@use animApplyClip
+//@@use animWrap
+//@@use animDrive
 const RIG_FOUND = {};   // qué huesos encontró cada personaje (para avisar en el panel)
 function ObjectPreviewModel({ obj, fade }) {
   const { scene: srcScene } = useGLTF(obj.previewUrl || obj.url);
   const scene = useClonedScene(srcScene);
-  const rigR = useRef(null);
+  const rigR = useRef(null), animR = useRef(null), gR = useRef(null);
+  useEffect(() => { animR.current = obj.rig ? animRig(scene) : null; }, [scene, obj.rig]);
   useEffect(() => { rigR.current = obj.rig ? rigFind(scene) : null; if (rigR.current) RIG_FOUND[obj.id] = Object.fromEntries(RIG_BONES.map(([k]) => [k, rigR.current.bones[k] ? rigR.current.bones[k].name : false])); else delete RIG_FOUND[obj.id]; }, [scene, obj.rig, obj.id]);
-  useFrame(() => { if (rigR.current) rigPose(rigR.current, obj.bn); });
+  useFrame((state, delta) => { if (rigR.current) animDrive(rigR.current, animR.current, obj.bn, obj.act, obj.at, gR.current, scene, state.clock.elapsedTime, Math.min(delta, 0.1), true); });
   useEffect(() => {
     scene.traverse((child) => {
       if (child.isMesh) {
@@ -8663,7 +8819,7 @@ function ObjectPreviewModel({ obj, fade }) {
   // La posición/escala/giro van en un grupo (no en el modelo) para que el piso reflectante, que se
   // dibuja como hermano del modelo, los herede igual.
   return (
-    <group scale={obj.scale} position={obj.position} rotation={eulYXZ(obj.rx, obj.rotationY, 0)}>
+    <group ref={gR} scale={obj.scale} position={obj.position} rotation={eulYXZ(obj.rx, obj.rotationY, 0)}>
       <primitive object={scene} />
       <ReflectorFloors scene={scene} enabled={fl.enabled !== false} strength={fl.strength ?? 0.5}
         mobile={false} contact={!!fl.contact} contactOpacity={fl.contactOpacity ?? 0.75} grade={gradeOf(obj)} glow={obj.glow || 0} />
@@ -10330,7 +10486,7 @@ function generateObjectsCode(objects, transformsByKf, stages, easings) {
     const kfLines = stages.map((kf, idx) => {
       const t = transforms[kf.id] || { position: [0, 0, 0], scale: 1, rotationY: 0, hidden: false, fadeDir: "ltr" };
       const easing = idx === 0 ? "smooth" : (easings[idx - 1] || "smooth");
-      return `      { progress: ${roundProgress(kf.progress)}, easing: "${easing}", position: ${fmtVec(t.position)}, scale: ${fmtNum(t.scale)}, rotationY: ${fmtNum(t.rotationY)}, hidden: ${t.hidden ? "true" : "false"}, fadeDir: "${t.fadeDir || "ltr"}"${t.sx != null && t.sx !== 1 ? `, sx: ${fmtNum(t.sx)}` : ""}${t.sy != null && t.sy !== 1 ? `, sy: ${fmtNum(t.sy)}` : ""}${t.rv != null && t.rv !== 1 ? `, rv: ${fmtNum(t.rv)}` : ""}${t.rz ? `, rz: ${fmtNum(t.rz)}` : ""}${t.rx ? `, rx: ${fmtNum(t.rx)}` : ""}${t.tk ? `, tk: ${fmtNum(t.tk)}` : ""}${t.lh ? `, lh: ${fmtNum(t.lh)}` : ""}${t.bl ? `, bl: ${fmtNum(t.bl)}` : ""}${o.type === "smoke" ? `, sm: ${JSON.stringify(Object.fromEntries(Object.entries({ ...defaultSmokeParams(), ...(t.sm || {}) }).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * 1000) / 1000 : v])))}` : ""}${o.type === "light" ? `, lt: ${fmtVec(t.lt || [0, 0, 0])}, li: ${fmtNum(t.li ?? 1)}` : ""}${o.rig && t.bn ? (() => { const bo = {}; Object.keys(t.bn).forEach((k) => { const v = t.bn[k]; if (v && (v.x || v.y || v.z)) bo[k] = [Math.round((v.x || 0) * 100) / 100, Math.round((v.y || 0) * 100) / 100, Math.round((v.z || 0) * 100) / 100]; }); return Object.keys(bo).length ? `, bn: ${JSON.stringify(bo)}` : ""; })() : ""}${o.type === "shape" ? `, sh: ${JSON.stringify(Object.fromEntries(Object.entries({ ...defaultShapeParams(), ...(t.sh || {}) }).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * 10000) / 10000 : v])))}` : ""} },`;
+      return `      { progress: ${roundProgress(kf.progress)}, easing: "${easing}", position: ${fmtVec(t.position)}, scale: ${fmtNum(t.scale)}, rotationY: ${fmtNum(t.rotationY)}, hidden: ${t.hidden ? "true" : "false"}, fadeDir: "${t.fadeDir || "ltr"}"${t.sx != null && t.sx !== 1 ? `, sx: ${fmtNum(t.sx)}` : ""}${t.sy != null && t.sy !== 1 ? `, sy: ${fmtNum(t.sy)}` : ""}${t.rv != null && t.rv !== 1 ? `, rv: ${fmtNum(t.rv)}` : ""}${t.rz ? `, rz: ${fmtNum(t.rz)}` : ""}${t.rx ? `, rx: ${fmtNum(t.rx)}` : ""}${t.tk ? `, tk: ${fmtNum(t.tk)}` : ""}${t.lh ? `, lh: ${fmtNum(t.lh)}` : ""}${t.bl ? `, bl: ${fmtNum(t.bl)}` : ""}${o.type === "smoke" ? `, sm: ${JSON.stringify(Object.fromEntries(Object.entries({ ...defaultSmokeParams(), ...(t.sm || {}) }).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * 1000) / 1000 : v])))}` : ""}${o.type === "light" ? `, lt: ${fmtVec(t.lt || [0, 0, 0])}, li: ${fmtNum(t.li ?? 1)}` : ""}${o.rig && t.bn ? (() => { const bo = {}; Object.keys(t.bn).forEach((k) => { const v = t.bn[k]; if (v && (v.x || v.y || v.z)) bo[k] = [Math.round((v.x || 0) * 100) / 100, Math.round((v.y || 0) * 100) / 100, Math.round((v.z || 0) * 100) / 100]; }); return Object.keys(bo).length ? `, bn: ${JSON.stringify(bo)}` : ""; })() : ""}${o.rig && t.act ? `, act: ${JSON.stringify(t.act)}` : ""}${o.type === "shape" ? `, sh: ${JSON.stringify(Object.fromEntries(Object.entries({ ...defaultShapeParams(), ...(t.sh || {}) }).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * 10000) / 10000 : v])))}` : ""} },`;
     }).join("\n");
     if (o.type === "text") {
       return `  {
@@ -13325,6 +13481,7 @@ function App() {
   const stageIndex = stagesComputed.findIndex((s) => s.id === activeStage);
 
   const setObjBone = (id, fn) => setObjectTransformsByKf((prev) => { const ts = prev[id] || {}; const cur = ts[activeStage] || defaultObjectTransform(); const bn = fn({ ...(cur.bn || {}) }); return { ...prev, [id]: { ...ts, [activeStage]: { ...cur, bn } } }; });
+  const setObjAct = (id, act) => setObjectTransformsByKf((prev) => { const ts = prev[id] || {}; const cur = ts[activeStage] || defaultObjectTransform(); return { ...prev, [id]: { ...ts, [activeStage]: { ...cur, act } } }; });
   const setBoneAxis = (boneKey, axis, value) => {
     if (section === "objects" && selObj && selObj.rig) { setObjBone(selObj.id, (bn) => ({ ...bn, [boneKey]: { ...(bn[boneKey] || { x: 0, y: 0, z: 0 }), [axis]: value } })); return; }
     setPosesByKf((prev) => ({ ...prev, [activeStage]: { ...prev[activeStage], [boneKey]: { ...prev[activeStage][boneKey], [axis]: value } } }));
@@ -14748,8 +14905,8 @@ function App() {
             {BASE_CTX && <button className="ibtn acc" style={{ width: "auto", padding: "0 8px", fontSize: 12, fontWeight: 600 }} title="Guardar base: guarda este 3D como base de las demos (no cambia nada de lo que ven los salones)" disabled={!!baseOcupado} onClick={baseGuardar}>{baseOcupado === "guardar" ? "…" : "Guardar"}</button>}
             {BASE_CTX && <button className="ibtn acc" style={{ width: "auto", padding: "0 8px", fontSize: 12, fontWeight: 600 }} title="Publicar en las demos: actualiza todas las demos con este 3D" disabled={!!baseOcupado} onClick={basePublicar}>{baseOcupado === "publicar" ? "…" : "Publicar"}</button>}
             {BASE_CTX && <button className="ibtn" style={{ width: "auto", padding: "0 8px", fontSize: 12 }} title="Volver a la anterior: vuelve las demos a la versión publicada anterior" disabled={!!baseOcupado} onClick={baseVolver}>{baseOcupado === "volver" ? "…" : "Volver"}</button>}
-            {FICHA_CTX && <button className="ibtn acc" style={{ width: "auto", padding: "0 10px", fontSize: 12, fontWeight: 600 }} title={"Guardar este 3D en la ficha de " + FICHA_CTX.id} disabled={fichaGuardando} onClick={guardarEnFicha}>{fichaGuardando ? "Guardando…" : "Guardar en la ficha"}</button>}
-            {FICHA_CTX && fichaWeb && <button className="ibtn acc" style={{ width: "auto", padding: "0 10px", fontSize: 12, fontWeight: 600 }} title={"Publicar este 3D en la web de " + FICHA_CTX.id} disabled={publicando} onClick={publicarEnWeb}>{publicando ? "Publicando…" : "Publicar en su web"}</button>}
+            {FICHA_CTX && <button className="ibtn acc" style={{ width: "auto", padding: "0 8px", fontSize: 12, fontWeight: 600 }} title={"Guardar este 3D en la ficha de " + FICHA_CTX.id} disabled={fichaGuardando} onClick={guardarEnFicha}>{fichaGuardando ? "Guardando…" : "Guardar en la ficha"}</button>}
+            {FICHA_CTX && fichaWeb && <button className="ibtn acc" style={{ width: "auto", padding: "0 8px", fontSize: 12, fontWeight: 600 }} title={"Publicar este 3D en la web de " + FICHA_CTX.id} disabled={publicando} onClick={publicarEnWeb}>{publicando ? "Publicando…" : "Publicar en su web"}</button>}
             <IBtn icon="export" kind="acc" title="Exportar index.html" onClick={downloadFullHtml} />
           </div>
 
@@ -15277,6 +15434,14 @@ function App() {
                 </div>
                 {selObj && selObj.rig && (
                   <Group id="objbones" title={`Huesos de ${selObj.label} (pose actual)`}>
+                    <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "2px 0 4px" }}>
+                      <span style={{ fontSize: 12, whiteSpace: "nowrap" }}>Acción desde esta pose</span>
+                      <select style={{ flex: 1 }} value={((objectTransformsByKf[selObj.id] || {})[activeStage] || {}).act || ""} onChange={(e) => setObjAct(selObj.id, e.target.value)}>
+                        <option value="">Ninguna (usa los huesos)</option>
+                        {Object.keys(ANIM_LIB).map((k) => <option key={k} value={k}>{ANIM_LIB[k].label}</option>)}
+                      </select>
+                    </div>
+                    <div style={{ fontSize: 11, opacity: 0.7, marginBottom: 6 }}>La hace hasta la pose siguiente. Correr y subir escalera van al ritmo de lo que avanza (giralo en la pose para que mire hacia donde va); saltar hace un salto en ese tramo; las demás se repiten solas.</div>
                     <div className="tools">
                       <Btn icon="copy" title="Copia los giros del lado izquierdo al derecho (espejo)" onClick={() => setObjBone(selObj.id, (bn) => { BONE_DEFS.forEach(([key]) => { if (key[0] !== "l" || !/^l[A-Z]/.test(key)) return; const v = bn[key] || { x: 0, y: 0, z: 0 }; bn["r" + key.slice(1)] = { x: v.x, y: -v.y || 0, z: -v.z || 0 }; }); return bn; })}>Espejar izq → der</Btn>
                       <Btn icon="reset" title="Deja todos los huesos en reposo en esta pose" onClick={() => setObjBone(selObj.id, () => ({}))}>Reposo</Btn>
