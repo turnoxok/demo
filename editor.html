@@ -4492,9 +4492,59 @@ function svgSchedule(job) {
   };
   requestAnimationFrame(pump);
 }
+/* CURVAR: dobla una pieza dibujada (hoja, teja, tobogán). curva = grados totales (+ hacia adelante, − hacia atrás).
+   eje "alto": se dobla a lo largo (la base del dibujo queda quieta y la punta se curva); eje "ancho": se curva de lado a lado (canaleta).
+   Antes se subdividen los triángulos largos para que la curva quede lisa. Solo para piezas extruidas (no las giradas). */
+function bendSvgParts(built, curva, eje) {
+  const th = (+curva || 0) * Math.PI / 180;
+  if (!built || !built.parts || Math.abs(th) &lt; 1e-4) return built;
+  const ancho = eje === "ancho", A = ancho ? 0 : 1;
+  let lo = Infinity, hi = -Infinity;
+  built.parts.forEach((pt) =&gt; { const p = pt.geo.attributes.position; for (let i = 0; i &lt; p.count; i++) { const v = p.getComponent(i, A); if (v &lt; lo) lo = v; if (v &gt; hi) hi = v; } });
+  const L = hi - lo; if (!(L &gt; 1e-6)) return built;
+  const R = L / th, maxLen = L / 24;
+  built.parts.forEach((pt) =&gt; {
+    const g = pt.geo.index ? pt.geo.toNonIndexed() : pt.geo;
+    const names = Object.keys(g.attributes).filter((n) =&gt; n === "position" || n === "normal" || n === "uv");
+    const arr = {}; names.forEach((n) =&gt; { arr[n] = { a: Array.from(g.attributes[n].array), k: g.attributes[n].itemSize }; });
+    for (let pass = 0; pass &lt; 6; pass++) {
+      const P = arr.position.a, nT = P.length / 9; let split = false; const out = {}; names.forEach((n) =&gt; out[n] = []);
+      for (let t = 0; t &lt; nT; t++) {
+        const ax = [0, 1, 2].map((j) =&gt; P[(t * 3 + j) * 3 + A]);
+        let e = -1, best = maxLen;
+        for (let j = 0; j &lt; 3; j++) { const d = Math.abs(ax[j] - ax[(j + 1) % 3]); if (d &gt; best) { best = d; e = j; } }
+        const push = (vs) =&gt; names.forEach((n) =&gt; { const k = arr[n].k, a = arr[n].a; vs.forEach((v) =&gt; { for (let c = 0; c &lt; k; c++) out[n].push(typeof v === "number" ? a[(t * 3 + v) * k + c] : (a[(t * 3 + v[0]) * k + c] + a[(t * 3 + v[1]) * k + c]) / 2); }); });
+        if (e &lt; 0) { push([0, 1, 2]); continue; }
+        split = true; const a0 = e, b0 = (e + 1) % 3, c0 = (e + 2) % 3, m = [a0, b0];
+        push([a0, m, c0]); push([m, b0, c0]);
+      }
+      names.forEach((n) =&gt; arr[n].a = out[n]);
+      if (!split) break;
+    }
+    const P = arr.position.a, N = arr.normal ? arr.normal.a : null;
+    for (let i = 0; i &lt; P.length; i += 3) {
+      const z = P[i + 2];
+      if (ancho) {
+        const xc = (lo + hi) / 2, ph = (P[i] - xc) / R, c = Math.cos(ph), sn = Math.sin(ph);
+        P[i] = xc + (R - z) * sn; P[i + 2] = R - (R - z) * c;
+        if (N) { const nx = N[i], nz = N[i + 2]; N[i] = c * nx - sn * nz; N[i + 2] = sn * nx + c * nz; }
+      } else {
+        const ph = (hi - P[i + 1]) / R, c = Math.cos(ph), sn = Math.sin(ph);
+        P[i + 1] = hi - (R - z) * sn; P[i + 2] = R - (R - z) * c;
+        if (N) { const ny = N[i + 1], nz = N[i + 2]; N[i + 1] = c * ny + sn * nz; N[i + 2] = -sn * ny + c * nz; }
+      }
+    }
+    const ng = new THREE.BufferGeometry();
+    names.forEach((n) =&gt; ng.setAttribute(n, new THREE.Float32BufferAttribute(arr[n].a, arr[n].k)));
+    if (!N) ng.computeVertexNormals();
+    ng.computeBoundingBox(); ng.computeBoundingSphere();
+    if (g !== pt.geo) g.dispose(); pt.geo.dispose(); pt.geo = ng;
+  });
+  return built;
+}
 function SvgExtrudeBody({ url, data, fade, hasFade, shadows }) {
   const [built, setBuilt] = useState(null);
-  const ext = data.ext || 0, bev = data.bev ?? 0.3, seg = data.seg || 0, rev = !!data.rev, arc = rev ? (data.revArc || 0) : 0;
+  const ext = data.ext || 0, bev = data.bev ?? 0.3, seg = data.seg || 0, rev = !!data.rev, arc = rev ? (data.revArc || 0) : 0, curva = rev ? 0 : (+data.curva || 0), curvaEje = data.curvaEje === "ancho" ? "ancho" : "alto";
   const lite = React.useContext(PerfCtx).tier &lt; 2;
   const gref = useRef(null);
   const held = useRef(null);
@@ -4502,7 +4552,7 @@ function SvgExtrudeBody({ url, data, fade, hasFade, shadows }) {
   useEffect(() =&gt; {
     let off = false;
     let tries = 0, timer = null;
-    const gkey = [bkUrl(url), ext, bev, seg, lite ? 1 : 0, rev ? 1 : 0, arc].join("|");
+    const gkey = [bkUrl(url), ext, bev, seg, lite ? 1 : 0, rev ? 1 : 0, arc].join("|") + (curva ? "|c" + curva + curvaEje : "");
     window.__wbStarted = (window.__wbStarted || 0) + 1; window.__wbPend = (window.__wbPend || 0) + 1;
     let fin = false;
     const done = () =&gt; { if (fin) return; fin = true; requestAnimationFrame(() =&gt; requestAnimationFrame(() =&gt; { window.__wbPend = Math.max(0, (window.__wbPend || 1) - 1); })); };
@@ -4510,7 +4560,7 @@ function SvgExtrudeBody({ url, data, fade, hasFade, shadows }) {
       bakedSvgGeo(gkey, lite).then((hit) =&gt; {
         if (off) return;
         if (hit) { done(); try { const b2 = acquireSvgGeo(gkey, () =&gt; hit); const old = held.current; held.current = gkey; setBuilt(b2); if (old) releaseSvgGeo(old); } catch (e) { console.warn("No se pudo usar la pieza guardada:", e &amp;&amp; e.message); } return; }
-      fetchSvgText(url).then((t) =&gt; { if (off) return; svgSchedule(() =&gt; { if (off) { done(); return; } done(); try { const b2 = acquireSvgGeo(gkey, () =&gt; buildSvgExtrude(t, ext, bev, seg, lite, rev, arc)); const old = held.current; held.current = gkey; setBuilt(b2); if (old) releaseSvgGeo(old); } catch (e) { console.warn("No se pudo extruir el SVG:", e &amp;&amp; e.message); } }); }).catch((e) =&gt; {
+      fetchSvgText(url).then((t) =&gt; { if (off) return; svgSchedule(() =&gt; { if (off) { done(); return; } done(); try { const b2 = acquireSvgGeo(gkey, () =&gt; bendSvgParts(buildSvgExtrude(t, ext, bev, seg, lite, rev, arc), curva, curvaEje)); const old = held.current; held.current = gkey; setBuilt(b2); if (old) releaseSvgGeo(old); } catch (e) { console.warn("No se pudo extruir el SVG:", e &amp;&amp; e.message); } }); }).catch((e) =&gt; {
         if (off) return;
         console.warn("SVG no disponible, reintentando:", e &amp;&amp; e.message);
         if (++tries &lt;= 6) timer = setTimeout(load, 2000 * tries); else done();
@@ -4519,8 +4569,8 @@ function SvgExtrudeBody({ url, data, fade, hasFade, shadows }) {
     };
     load();
     return () =&gt; { off = true; done(); if (timer) clearTimeout(timer); };
-  }, [url, ext, bev, seg, lite, rev, arc]);
-  const mats = useMemo(() =&gt; (built ? built.parts.map((pt) =&gt; { const m = makeSvgMat(data, pt.color, lite); if (arc &gt; 0 &amp;&amp; arc &lt; 360) m.side = THREE.DoubleSide; return m; }) : []), [built, data.mat, data.matColor, data.matRough, lite, arc]);
+  }, [url, ext, bev, seg, lite, rev, arc, curva, curvaEje]);
+  const mats = useMemo(() =&gt; (built ? built.parts.map((pt) =&gt; { const m = makeSvgMat(data, pt.color, lite); if ((arc &gt; 0 &amp;&amp; arc &lt; 360) || curva) m.side = THREE.DoubleSide; return m; }) : []), [built, data.mat, data.matColor, data.matRough, lite, arc, curva]);
   useEffect(() =&gt; () =&gt; mats.forEach((m) =&gt; m.dispose()), [mats]);
   const envTex = useStudioEnv();
   const envCfg = React.useContext(EnvSettingsCtx);
@@ -8712,6 +8762,7 @@ function FadeGroup({ obj, fade, children }) {
 //@@use BK_M
 //@@use bkUrl
 //@@use bakedSvgGeo
+//@@use bendSvgParts
 //@@use SvgExtrudeBody
 //@@use isBallsUrl
 //@@use ballsLayout
@@ -10701,7 +10752,7 @@ ${kfLines}
     seg: ${fmtNum(o.seg || 0)},
 ${o.url && o.url.indexOf("balls:") === 0 ? `    ballW: ${fmtNum(o.ballW ?? 4)}, ballD: ${fmtNum(o.ballD ?? 2)}, ballL: ${fmtNum(o.ballL ?? 3)}, ballR: ${fmtNum(o.ballR ?? 0.16)}, ballJit: ${fmtNum(o.ballJit ?? 0.5)}, ballDark: ${fmtNum(o.ballDark ?? 0.35)}, ballSeed: ${fmtNum(o.ballSeed ?? 1)}, ballRough: ${fmtNum(o.ballRough ?? 0.3)}, ballCols: ${JSON.stringify(o.ballCols || ["#8149bd", "#fc9835", "#78c944"])}, ballShape: ${JSON.stringify(o.ballShape || "rect")},\n` : ""}    rev: ${o.rev ? "true" : "false"},
     revArc: ${fmtNum(o.revArc || 0)},
-    mat: ${JSON.stringify(o.mat || "plastic")},
+${o.curva ? `    curva: ${fmtNum(o.curva)},\n    curvaEje: ${JSON.stringify(o.curvaEje === "ancho" ? "ancho" : "alto")},\n` : ""}    mat: ${JSON.stringify(o.mat || "plastic")},
     matColor: ${JSON.stringify(o.matColor || "")},
     matRough: ${o.matRough != null ? fmtNum(o.matRough) : "null"},
     float: ${fmtNum(o.float || 0)},
@@ -14765,6 +14816,8 @@ function App() {
                 {o.rev && <Slider label="Arco de la revolución (grados · 0 = vuelta completa)" min={0} max={360} step={5} value={o.revArc || 0} onChange={(v) => updateObject(o.id, { revArc: v })} />}
                 {o.rev && <div style={{ fontSize: 10.5, opacity: 0.6, lineHeight: 1.35 }}>El SVG se lee como el perfil de medio corte: el borde izquierdo es el eje de giro y el alto es la altura real. Aro = un círculo separado del borde izquierdo; esfera = media circunferencia pegada al borde.</div>}
                 <Slider label="Bisel (borde redondeado)" min={0} max={1} step={0.01} value={o.bev ?? 0.3} onChange={(v) => updateObject(o.id, { bev: v })} />
+                {!o.rev && <Slider label="Curvar (grados · + adelante, − atrás)" min={-180} max={180} step={1} value={o.curva || 0} onChange={(v) => updateObject(o.id, { curva: v })} />}
+                {!o.rev && !!o.curva && <SelectRow label="Curvar a lo" value={o.curvaEje === "ancho" ? "ancho" : "alto"} onChange={(v) => updateObject(o.id, { curvaEje: v })} options={[["alto", "Largo (hoja, tobogán)"], ["ancho", "Ancho (teja, canaleta)"]]} />}
                 <Slider label="Suavidad de curvas (0 = auto)" min={0} max={64} step={1} value={o.seg || 0} onChange={(v) => updateObject(o.id, { seg: v })} />
                 <SelectRow label="Material" value={o.mat || "plastic"} onChange={(v) => updateObject(o.id, { mat: v, matRough: null })} options={Object.entries(SVG_MATS).map(([k, m]) => [k, m.label])} />
                 <ColorRow label="Color" value={o.matColor || "#ffffff"} onChange={(v) => updateObject(o.id, { matColor: v })} />
