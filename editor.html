@@ -11960,7 +11960,9 @@ const baseLlamar = (accion, datos) => fetch(BASE_CTX.api, { method: "POST", head
   .then((r) => r.json()).then((j) => { if (j && j.sesion) throw new Error("Tu sesión del admin venció. Entrá de nuevo al admin y volvé a abrir el editor."); if (!j || !j.ok) throw new Error((j && j.mensaje) || "No se pudo."); return j.data; });
 /* Lo que se ve al compartir una demo por WhatsApp: siempre el de tuweeb, nunca el de un salón. */
 const SEO_DEMOS = { title: "tuweeb — Mirá cómo quedaría la web de tu salón en 3D", description: "Demo de web 3D con reservas online e invitaciones para salones de fiestas. Tocá el link y recorré el salón desde tu celular.", url: "https://demo.tuweeb.com/", image: "https://demo.tuweeb.com/assets/og-demo.jpg", imageW: "1200", imageH: "630", imageAlt: "", siteName: "tuweeb", jsonld: false };
-const AUTO_KEY = FICHA_CTX ? "weeb-autosave:" + FICHA_CTX.id : BASE_CTX ? "weeb-autosave:_base" : "weeb-autosave";
+/* ?foto=1: el Diseñador abre el editor escondido solo para sacar fotos; guarda aparte y no pisa el trabajo del editor normal */
+const FOTO_CTX = /[?&]foto=1(&|$)/.test(location.search);
+const AUTO_KEY = FOTO_CTX ? "weeb-autosave:_foto" : FICHA_CTX ? "weeb-autosave:" + FICHA_CTX.id : BASE_CTX ? "weeb-autosave:_base" : "weeb-autosave";
 const fichaLlamar = (accion, datos) => fetch(FICHA_CTX.api, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ action: accion, token: sessionStorage.getItem("tuweeb_admin_token") || "", id: FICHA_CTX.id }, datos || {})) })
   .then((r) => r.json()).then((j) => { if (j && j.sesion) throw new Error("Tu sesión del admin venció. Entrá de nuevo al admin y volvé a abrir el editor."); if (!j || !j.ok) throw new Error((j && j.mensaje) || "No se pudo."); return j.data; });
 function IBtn({ icon, kind, ...rest }) {

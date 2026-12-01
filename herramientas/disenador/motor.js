@@ -21,7 +21,8 @@ PIEZAS (todas se pueden AGRUPAR: cada juego es un grupo con su propio centro, y 
    - volumen "extruir": el dibujo se ve de frente (mirando hacia -z) con "profundidad" hacia atrás y cantos redondeados ("bisel" 0 a 1). Arcos, carteles, nubes, barandas, toboganes de perfil, rampas, paredes, banderines.
    - volumen "girar": el dibujo es MEDIO perfil; el eje de giro es el borde izquierdo del viewBox (x=0). Esferas, medias esferas, cilindros, conos, cúpulas, torres redondas, columnas, copas, piletas, bases redondas.
    - "arco" (solo con girar): en vez de dar la vuelta entera gira solo esos grados. Si el dibujo está CORRIDO del eje (por ejemplo un círculo dibujado a 3 m del borde izquierdo), girar con arco 90 da un TUBO CURVO de un cuarto de vuelta, de una sola pieza; con arco 180 un medio aro; con 360 un anillo/salvavidas. Así se hacen los tubos y túneles curvos: 2 o 3 tramos encadenados, nunca muchos pedacitos.
-   - "alto": la altura real de la pieza (el dibujo se escala a ese alto). x,y,z = centro de la pieza. "giro" [x,y,z] en grados. Para algo plano en el piso dibujalo visto desde arriba con giro [-90,0,0].
+   - "alto": la altura real de la pieza (el dibujo se escala a ese alto). x,y,z = centro de la pieza, SIEMPRE con números (en metros, del mismo sistema que la escena: no dejes nada en 0,0,0 salvo que vaya justo ahí).
+   - "copias": para repetir la misma pieza en varios lugares: [[x,y,z,giro,escala], ...] (giro en grados alrededor del eje vertical; escala 1 = igual). Cada copia con su lugar propio. "giro" [x,y,z] en grados. Para algo plano en el piso dibujalo visto desde arriba con giro [-90,0,0].
    - "material": "mate", "brillo" (plástico brillante), "vidrio" (transparente, para cúpulas y paneles).
 2) "bloques": bloques encastrables tipo juguete gigante, ideales para torres, pilares, muros, escaleras, almenas, castillos. Cada bloque [pieza, x, y, z, giro, color]; x y z en encastres (1 encastre = 0,42 m), y en placas (1 placa = 0,23 m), giro 0..3 (cuartos de vuelta). Toda pieza se apoya en el piso o encima de otra (y = y de abajo + alto de abajo) y no se superponen.
    Piezas (ancho×fondo en encastres, alto en placas): b24 4×2 h2 · b22 2×2 h2 · b12 2×1 h2 · b14 4×1 h2 · p28 8×2 h1 · p24 4×2 h1 · p12 2×1 h1 · t22 2×2 h1 (tapa lisa) · t12 2×1 h1 · cil 1×1 h3 (cilindro) · cub 1×1 h2 · cun 2×2 h2 (cuña) · tej 4×2 h1 (teja) · mte 2×2 h1 · cab 4×2 h2 (cumbrera) · ven 2×1 h6 (ventana) · pue 2×1 h8 (puerta) · bar 2×1 h6 (baranda) · rue 3×1 h5 (rueda) · arc6 6×2 h10 (arco chico) · arc8 8×2 h12 (arco grande) · tun 4×2 h8 (túnel) · tbc 6×4 h9 (tobogán chico) · tbg 12×4 h17 (tobogán grande) · esc 6×4 h10 (escalera) · pis 6×6 h1 (cuarto de círculo).
@@ -55,14 +56,25 @@ const Motor=(function(){
   const tfm = (pos, sc = 1, ry = 0, rx = 0, rz = 0, extra = {}) => Object.assign({ position: [+pos[0] || 0, +pos[1] || 0, +pos[2] || 0], scale: sc, rotationY: ry, hidden: false, fadeDir: 'ltr', rx, rz, sx: 1, sy: 1 }, extra);
   const giro3 = g => Array.isArray(g) ? [g[0] || 0, g[1] || 0, g[2] || 0] : [0, g || 0, 0];
   function poner(q, o, t, parent, folder) { o.previewUrl = null; o.billboard = false; o.visible = true; o.folder = folder || o.folder || null; if (parent) o.parent = parent; q.objects.push(o); q.objectTransformsByKf[o.id] = { [q.stages[0].id]: t } }
+  /* Ubicación: acepta x,y,z sueltos, "posicion"/"pos" [x,y,z], y "copias" como listas [x,y,z,giro,escala] u objetos {x,y,z,giro,escala}.
+     Una copia sin coordenadas usa las de la pieza (así nada cae amontonado en el centro de la escena). */
+  function lugar(pz) { const p = pz.posicion || pz.pos; if (Array.isArray(p)) { if (pz.x == null) pz.x = p[0]; if (pz.y == null) pz.y = p[1]; if (pz.z == null) pz.z = p[2]; } }
+  function copiaL(c, pz, gy) {
+    /* devuelve [x,y,z,giroY,escala,giroX,giroZ]; el giro de cada copia puede ser un número (vertical) o [x,y,z] */
+    const gs = (g) => Array.isArray(g) ? [+g[1] || 0, +g[0] || 0, +g[2] || 0] : [g != null ? +g || 0 : gy[1], gy[0], gy[2]];
+    if (Array.isArray(c)) { const r = gs(c[3]); return [c[0] != null ? +c[0] : (+pz.x || 0), c[1] != null ? +c[1] : (+pz.y || 0), c[2] != null ? +c[2] : (+pz.z || 0), r[0], c[4], r[1], r[2]]; }
+    c = c || {}; const p = c.posicion || c.pos || [], r = gs(c.giro);
+    return [c.x != null ? +c.x : p[0] != null ? +p[0] : (+pz.x || 0), c.y != null ? +c.y : p[1] != null ? +p[1] : (+pz.y || 0), c.z != null ? +c.z : p[2] != null ? +p[2] : (+pz.z || 0), r[0], c.escala, r[1], r[2]];
+  }
   function pieza(q, pz, parent, folder) {
+    lugar(pz);
     const t = pz.tipo || 'svg', nom = pz.nombre || t;
     if (t === 'svg') {
       if (!/<svg/.test(pz.svg || '')) return;
       const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(pz.svg))); const alto = +pz.alto || 1, rev = pz.volumen === 'girar', g = giro3(pz.giro);
-      const lug = pz.copias || [[pz.x || 0, pz.y || 0, pz.z || 0, g[1]]];
+      const lug = Array.isArray(pz.copias) && pz.copias.length ? pz.copias.map(c => copiaL(c, pz, g)) : [[pz.x || 0, pz.y || 0, pz.z || 0, g[1]]];
       lug.forEach((L, j) => poner(q, { id: nid('svg'), label: nom + (lug.length > 1 ? ' ' + (j + 1) : ''), type: 'image', url, color: '#ffffff', ext: rev ? 0.01 : Math.max(0.002, (+pz.profundidad || 0.2) / alto), bev: pz.bisel != null ? +pz.bisel : 0.4, seg: 0, rev, revArc: rev ? ((+pz.arco || 360) % 360) : 0, mat: MAT[pz.material] || 'matte', matColor: '', matRough: null, shadows: true, shCast: true, shRecv: true, lit: true, litBase: 0.2 },
-        tfm(L, alto * (L[4] || 1), L[3] != null ? L[3] : g[1], g[0], g[2]), parent, folder));
+        tfm(L, alto * (L[4] || 1), L[3] != null ? L[3] : g[1], L[5] != null ? L[5] : g[0], L[6] != null ? L[6] : g[2]), parent, folder));
     } else if (t === 'bloques') {
       const L = asentar(pz.bloques || []); if (!L.length) return;
       const xs = [], zs = []; L.forEach(b => { let [w, d] = CAT[b[0]]; if (b[4] % 2) [w, d] = [d, w]; xs.push(b[1], b[1] + w); zs.push(b[3], b[3] + d) });

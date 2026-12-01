@@ -56,8 +56,18 @@ CÓMO TRABAJAMOS: hablás con Ronaldo, diseñador gráfico y dueño de tuweeb (n
 Respondé SIEMPRE con un JSON válido, sin texto fuera:
 {"mensaje":"lo que le decís","cambios":null}
 y cuando él confirmó:
-{"mensaje":"qué hiciste","cambios":{"cambios":[{"id":"obj-…","x":..,"y":..,"z":..,"giro":..,"escala":..,"color":"#..","oculto":false,"borrar":false}],"agregar":[ piezas nuevas en el formato de construcción; con "grupo":"id" van dentro de ese grupo y con posiciones relativas ],"ambiente":{ solo lo que cambie },"luces":[ spots nuevos ]}}
+{"mensaje":"qué hiciste","cambios":{"cambios":[{"id":"obj-…","x":..,"y":..,"z":..,"giro":..,"escala":..,"color":"#..","oculto":false,"borrar":false}],"agregar":[ piezas nuevas en el formato de construcción; con "grupo":"id" van dentro de ese grupo y con posiciones relativas ],"ambiente":{ solo lo que cambie },"luces":[ spots nuevos ]},"vistas":[{"desde":[x,y,z],"mira":[x,y,z]}]}
 En "cambios" va solo lo que cambia de cada objeto. Los objetos con "padre" tienen posición relativa a su grupo. "escala" es el valor final. "borrar" saca el objeto con todo lo que tiene adentro. No toques lo que no te pidió. Si te pasa una captura, mirala con atención: es cómo se ve hoy.
+VER LO QUE ARMASTE: cuando devolvés cambios, agregá "vistas":[{"desde":[x,y,z],"mira":[x,y,z]}] (1 a 3 cámaras, en metros) que muestren bien lo que tocaste. El sistema arma la escena, saca fotos desde ahí y te las muestra. Comparalas con la referencia de Ronaldo y con lo que te propusiste, con ojo de diseñador exigente: si algo no se parece, está amontonado, flotando, tapado, sin terminar o se ve pobre, corregilo devolviendo otro JSON con cambios (y vistas). Solo cuando de verdad se vea bien devolvé "cambios":null y en "mensaje" contale a Ronaldo cómo quedó, honesto. Nunca digas que quedó bien sin haberlo visto en la foto.
+
+CÓMO HACER QUE SE VEA INCREÍBLE (no te limites a piezas simples; dibujá tus propias piezas SVG con detalle y combinalas):
+- Hojas tropicales: cada hoja es un SVG con forma de hoja (con nervadura central y recortes, no un óvalo). Hacé un manojo de 6 a 12 copias de la misma hoja, cada una con su propio giro [x,y,z] distinto (abiertas en abanico, inclinadas hacia afuera y hacia abajo) para que el conjunto se vea curvo y con volumen. Dos o tres verdes distintos. Nunca una hoja sola plana.
+- Lianas: tubos curvos con "girar" y "arco" (2 o 3 tramos encadenados) envolviendo el arco o colgando, con hojitas chicas en copias a lo largo.
+- Madera: nunca un bloque marrón liso. Tablones o troncos separados, en 2 o 3 marrones, con bisel alto; anillos o vetas como piezas finas encima; extremos redondeados.
+- Portal o arco grueso: "girar" con "arco" 180 de un perfil grueso (anillo) da un medio aro con volumen; superponé un segundo aro más fino de otro color para el borde.
+- Follaje y arbustos: varias esferas (girar un medio círculo) de distintos tamaños y verdes, encimadas, como un racimo.
+- Podios y bases redondas: "girar" un perfil escalonado (varios escalones en un solo dibujo).
+- Cada pieza en su lugar real: nada en 0,0,0 salvo que vaya ahí; lo que se repite con "copias":[[x,y,z,giro,escala], …] donde giro puede ser un número (vertical) o [x,y,z].
 
 BLOQUES (usalos mucho): son la pieza estrella de tuweeb, se ven como juguete premium y pesan poco. Para torres, pilares, muros, escaleras, castillos, almenas, bancos, letras grandes, marcos, cercos y bases de juegos, preferí SIEMPRE bloques antes que un svg. Un juego bien hecho suele ser un svg (tobogán curvo, cúpula, tubo) apoyado sobre una estructura de bloques.
 - Coordenadas en la grilla: x y z en encastres (0,42 m), y en placas (0,23 m). La pieza [p,x,y,z,giro,color] ocupa desde (x,z) hacia +x y +z; con giro 1 o 3 se cambian ancho y fondo.
@@ -131,6 +141,29 @@ document.addEventListener('paste',e=>{const fs=[...(e.clipboardData||{}).items||
 document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();sumar(e.dataTransfer.files)});
 
 function espera(t){$('espera').textContent=t}
+/* FOTOS: el editor se abre escondido, carga la escena y saca fotos desde las cámaras que pide el diseñador. */
+const esperar=ms=>new Promise(r=>setTimeout(r,ms));
+async function fotos(q,vistas){
+  const s0=q.stages[0].id,V=(vistas&&vistas.length?vistas:[{desde:q.camsByKf[s0].position,mira:q.camsByKf[s0].lookAt}]).slice(0,3);
+  const p=JSON.parse(JSON.stringify(q));p.stages=V.map((v,i)=>({id:'foto-'+i,label:'Foto '+(i+1)}));p.durationsVh=V.slice(1).map(()=>100);p.easings=V.slice(1).map(()=>'smooth');
+  const cp=(m)=>{const o={};p.stages.forEach(st=>o[st.id]=JSON.parse(JSON.stringify(m[s0])));return o};
+  ['posesByKf','movesByKf','fxByKf'].forEach(k=>{if(p[k]&&p[k][s0])p[k]=cp(p[k])});
+  p.camsByKf={};V.forEach((v,i)=>{p.camsByKf['foto-'+i]={position:(v.desde||[0,2,8]).map(Number),lookAt:(v.mira||[0,1,0]).map(Number),fov:50,roll:0}});
+  for(const id in p.objectTransformsByKf){const t=p.objectTransformsByKf[id];if(t&&t[s0])p.objectTransformsByKf[id]=cp(t)}
+  if(p.sections&&p.sections[0]){p.sections[0].poseFrom=1;p.sections[0].poseTo=V.length}
+  let f=document.getElementById('fotoEd');if(f)f.remove();
+  f=document.createElement('iframe');f.id='fotoEd';f.style.cssText='position:fixed;left:0;top:0;width:1280px;height:800px;border:0;opacity:.01;pointer-events:none;z-index:-1';
+  f.src='../../editor.html?tema=borrar&foto=1&v='+Date.now();document.body.appendChild(f);
+  const W=()=>f.contentWindow,D=()=>f.contentDocument;const t0=Date.now();
+  let inp=null;while(Date.now()-t0<90000){await esperar(800);try{inp=D().querySelector('.topbar label.ibtn input[type=file]')}catch(e){}if(inp)break}
+  if(!inp)throw new Error('No pude abrir el editor para sacar la foto.');
+  await esperar(2500);const dt=new DataTransfer();dt.items.add(new File([JSON.stringify(p)],'foto.json',{type:'application/json'}));inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));
+  const listo=async()=>{let ok=0;const t1=Date.now();await esperar(6000);while(Date.now()-t1<120000){await esperar(1000);const w=W();if((w.__wbPend||0)===0)ok++;else ok=0;if(ok>=3)break}await esperar(2000)};
+  await listo();const out=[];
+  for(let i=0;i<V.length;i++){if(i){D().dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',code:'ArrowRight',bubbles:true}));await esperar(3500)}
+    const cv=D().querySelector('canvas');if(!cv)break;const k=Math.min(1,1280/cv.width),c=document.createElement('canvas');c.width=Math.round(cv.width*k);c.height=Math.round(cv.height*k);const x=c.getContext('2d'),bg=((q.fxByKf||{})[s0]||{}).background||{},gr=x.createLinearGradient(0,0,0,c.height);gr.addColorStop(0,bg.from||'#8fd3ff');gr.addColorStop(1,bg.to||bg.from||'#e8f6ff');x.fillStyle=gr;x.fillRect(0,0,c.width,c.height);x.drawImage(cv,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.85))}
+  f.remove();return out}
+const REVISAR='Estas son las fotos de cómo quedó en el editor lo que acabás de armar. Comparalas con la referencia de Ronaldo y con lo que te propusiste. Si algo no se parece o se ve mal, devolvé el JSON con cambios para corregirlo (y vistas). Si ya está bien, "cambios":null y contale cómo quedó, honesto.';
 function sacar(t){const i=t.indexOf('{'),j=t.lastIndexOf('}');if(i<0||j<i)return null;try{return JSON.parse(t.slice(i,j+1))}catch(e){return null}}
 async function enviar(){const t=$('msg').value.trim();if(!t&&!ADJ.length)return;if(!P.cur){decir({t:'Primero abrí un proyecto (arriba).'});return}
   const imgs=ADJ.slice();decir({yo:1,t,imgs});$('msg').value='';ADJ=[];pintarAdj();$('bEnviar').disabled=true;espera('El diseñador está pensando…');
@@ -140,8 +173,23 @@ async function enviar(){const t=$('msg').value.trim();if(!t&&!ADJ.length)return;
     if(P.resp)body.previous_response_id=P.resp;
     const d=await openai(body);P.resp=d.id||P.resp;P.necesitaResumen=false;USO++;
     const tx=[],ims=[];for(const it of(d.output||[])){if(it.type==='message')for(const x of(it.content||[]))if(x.type==='output_text')tx.push(x.text);if(it.type==='image_generation_call'&&it.result)ims.push('data:image/png;base64,'+it.result)}
-    const R=sacar(tx.join('\n'));let m={t:R&&R.mensaje!=null?R.mensaje:tx.join('\n').trim(),imgs:ims};
-    if(R&&R.cambios&&typeof R.cambios==='object'){const r=Motor.aplicar(P.cur,R.cambios);if(r.acomodados)m.t+=`\n(Acomodé ${r.acomodados} bloque(s) que quedaban flotando o encimados.)`;P.hist.push(P.cur);if(P.hist.length>15)P.hist.shift();P.cur=r.q;P.necesitaResumen=true;m.cambio=1}
+    let R=sacar(tx.join('\n'));let m={t:R&&R.mensaje!=null?R.mensaje:tx.join('\n').trim(),imgs:ims};
+    if(R&&R.cambios&&typeof R.cambios==='object'){
+      P.hist.push(P.cur);if(P.hist.length>15)P.hist.shift();
+      /* arma, mira y corrige hasta que se vea bien (máximo 3 vueltas) */
+      for(let vuelta=1;vuelta<=3&&R&&R.cambios&&typeof R.cambios==='object';vuelta++){
+        const r=Motor.aplicar(P.cur,R.cambios);P.cur=r.q;P.necesitaResumen=true;
+        let fs=[];try{espera('Armando y sacando fotos para revisarlo ('+vuelta+')…');fs=await fotos(P.cur,R.vistas||R.cambios.vistas)}catch(e){m.t+='\n(No pude sacar la foto para revisarlo: '+e.message+')';break}
+        if(!fs.length)break;
+        espera('El diseñador está mirando cómo quedó…');
+        const c2=[{type:'input_text',text:'La escena quedó así ahora:\n'+Motor.resumen(P.cur)}].concat(fs.map(u=>({type:'input_image',image_url:u})),[{type:'input_text',text:REVISAR}]);
+        const d2=await openai({model:MODELO_TXT,input:[{role:'user',content:c2}],previous_response_id:P.resp,store:true,tools:[{type:'image_generation',model:MODELO_IMG,size:'1536x1024'}],tool_choice:'auto'});
+        P.resp=d2.id||P.resp;P.necesitaResumen=false;USO++;
+        const t2=[];for(const it of(d2.output||[]))if(it.type==='message')for(const x of(it.content||[]))if(x.type==='output_text')t2.push(x.text);
+        R=sacar(t2.join('\n'));m={t:R&&R.mensaje!=null?R.mensaje:t2.join('\n').trim(),imgs:ims.concat(fs.slice(0,1)),cambio:1};
+        if(vuelta===3&&R&&R.cambios&&typeof R.cambios==='object'){const r3=Motor.aplicar(P.cur,R.cambios);P.cur=r3.q;P.necesitaResumen=true}
+      }
+      m.cambio=1}
     decir(m)}catch(e){decir({t:/fetch/i.test(e.message)?'Se cortó la conexión con la fábrica. Mandá el mensaje de nuevo.':'No pude: '+e.message})}finally{$('bEnviar').disabled=false;espera('');info()}}
 $('bEnviar').onclick=enviar;$('msg').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))enviar()});
 
