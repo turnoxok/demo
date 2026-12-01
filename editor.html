@@ -5837,14 +5837,41 @@ function BlackFrameGuard({ active, renderDirect, onBlack, onOk }) {
   }, 3);
   return null;
 }
-/* Luces globales: hemisferio + ambiente + una direccional, fijas (no dependen de la cámara ni de la pose) y sin sombras. */
+/* Sol (luz direccional general). Con "sombra" encendida proyecta sombras: la zona de sombra sigue a lo que mira la cámara
+   (un cuadrado de "Área" metros), así alcanza con un solo mapa aunque el escenario sea largo. En celular solo si se pide. */
+function SunLight({ L, mobile }) {
+  const ref = useRef(null);
+  const { camera, scene } = useThree();
+  const tgt = useMemo(() =&gt; new THREE.Object3D(), []);
+  const tmp = useMemo(() =&gt; ({ v: new THREE.Vector3(), p: new THREE.Vector3() }), []);
+  const dir = useMemo(() =&gt; new THREE.Vector3(...lightDirFromAngles(L.dirAzimuth, L.dirElevation, 1)), [L.dirAzimuth, L.dirElevation]);
+  const sh = !!L.dirShadow &amp;&amp; (!mobile || !!L.dirShadowCel);
+  const size = Math.max(4, +L.dirShadowArea || 18), res = mobile ? 1024 : 2048;
+  useEffect(() =&gt; { scene.add(tgt); return () =&gt; { scene.remove(tgt); }; }, [scene, tgt]);
+  useEffect(() =&gt; {
+    const l = ref.current; if (!l) return;
+    l.target = tgt;
+    const c = l.shadow.camera; c.left = -size / 2; c.right = size / 2; c.top = size / 2; c.bottom = -size / 2; c.near = 1; c.far = 120; c.updateProjectionMatrix();
+    l.shadow.needsUpdate = true;
+  }, [sh, size, tgt]);
+  useFrame(() =&gt; {
+    const l = ref.current; if (!l) return;
+    if (!sh) { tgt.position.set(0, 0, 0); l.position.copy(dir).multiplyScalar(8); return; }
+    camera.getWorldDirection(tmp.v);
+    tmp.p.copy(camera.position).addScaledVector(tmp.v, size * 0.42); tmp.p.y = Math.max(0, Math.min(tmp.p.y, 2));
+    const tx = size / res; tmp.p.x = Math.round(tmp.p.x / tx) * tx; tmp.p.z = Math.round(tmp.p.z / tx) * tx;   // a la grilla del mapa: la sombra no tiembla al moverse
+    tgt.position.copy(tmp.p); l.position.copy(tmp.p).addScaledVector(dir, 50);
+  });
+  return &lt;directionalLight ref={ref} color={L.dirColor} intensity={L.dirIntensity} castShadow={sh} shadow-mapSize={[res, res]} shadow-bias={-0.0004} shadow-normalBias={0.03} /&gt;;
+}
+/* Luces globales: hemisferio + ambiente + una direccional (el sol; con sombra si se activa). */
 function GlobalLights() {
   const L = LIGHTS;
   return (
     &lt;&gt;
       &lt;hemisphereLight color={L.hemiSky} groundColor={L.hemiGround} intensity={L.hemiIntensity} /&gt;
       &lt;ambientLight color={L.ambColor} intensity={L.ambIntensity} /&gt;
-      &lt;directionalLight color={L.dirColor} intensity={L.dirIntensity} position={lightDirFromAngles(L.dirAzimuth, L.dirElevation, 8)} /&gt;
+      &lt;SunLight L={L} mobile={IS_PHONE} /&gt;
     &lt;/&gt;
   );
 }
@@ -8709,6 +8736,7 @@ const STUDIO_KEY = 200;   // la intensidad "0.7" de una pose → ~50 cd a 9 u de
 const STUDIO_RIM = 50;
 const rigDamp = (c, t, l, dt) => c + (t - c) * (1 - Math.exp(-l * dt));
 //@@use StudioRigLights
+//@@use SunLight
 function AutoClearOn() {
   const gl = useThree((st) => st.gl);
   useFrame(() => { gl.__acPrev = gl.autoClear; gl.autoClear = true; });
@@ -9677,7 +9705,7 @@ function Scene({ pose, onBonesFound, cameraTarget, sceneCameraActive, autoRotate
       {(() => { const Lg = lightsOf(postFx); return (<>
         <hemisphereLight color={Lg.hemiSky} groundColor={Lg.hemiGround} intensity={Lg.hemiIntensity} />
         <ambientLight color={Lg.ambColor} intensity={Lg.ambIntensity} />
-        <directionalLight color={Lg.dirColor} intensity={Lg.dirIntensity} position={lightDirFromAngles(Lg.dirAzimuth, Lg.dirElevation, 8)} />
+        <SunLight L={Lg} mobile={false} />
       </>); })()}
       {showGrid && <BlenderGrid />}
       {showObjects &&
@@ -11939,7 +11967,7 @@ function IBtn({ icon, kind, ...rest }) {
   return <button className={`ibtn ${kind || ""}`} {...rest}><Icon name={icon} size={16} /></button>;
 }
 /* Luces globales del sitio (fijas, sin sombras): se guardan en postFx. */
-const LIGHTS_DEF = { hemiSky: "#ffffff", hemiGround: "#9d8fb8", hemiIntensity: 0.7, ambColor: "#ffffff", ambIntensity: 0.25, dirColor: "#ffffff", dirIntensity: 1.1, dirAzimuth: 40, dirElevation: 55 };
+const LIGHTS_DEF = { hemiSky: "#ffffff", hemiGround: "#9d8fb8", hemiIntensity: 0.7, ambColor: "#ffffff", ambIntensity: 0.25, dirColor: "#ffffff", dirIntensity: 1.1, dirAzimuth: 40, dirElevation: 55, dirShadow: false, dirShadowArea: 18, dirShadowCel: false };
 const lightsOf = (pf) => { const o = {}; for (const k in LIGHTS_DEF) o[k] = pf && pf[k] != null ? pf[k] : LIGHTS_DEF[k]; return o; };
 function Group({ id, title, defaultOpen = true, toggle, children }) {
   const [open, setOpen] = useState(() => groupOpenState[id] ?? defaultOpen);
@@ -15206,6 +15234,9 @@ function App() {
                   <Slider label="Intens." min={0} max={5} step={0.01} value={lg.dirIntensity} onChange={(v) => setPostFxField("dirIntensity", v)} />
                   <Slider label="Azimut" min={0} max={360} step={1} value={lg.dirAzimuth} onChange={(v) => setPostFxField("dirAzimuth", v)} />
                   <Slider label="Altura" min={-90} max={90} step={1} value={lg.dirElevation} onChange={(v) => setPostFxField("dirElevation", v)} />
+                  <Switch checked={!!lg.dirShadow} onChange={(v) => setPostFxField("dirShadow", v)} label="Sombra del sol" />
+                  {lg.dirShadow && <Slider label="Área de sombra (m)" min={6} max={40} step={1} value={lg.dirShadowArea ?? 18} onChange={(v) => setPostFxField("dirShadowArea", v)} />}
+                  {lg.dirShadow && <Switch checked={!!lg.dirShadowCel} onChange={(v) => setPostFxField("dirShadowCel", v)} label="Sombra del sol también en celular (más pesado)" />}
                 </Group>
                 <Group id="phonelights" title="Spots: sombras y límite en celular">
                   <Switch checked={!!postFx.mobileShadows} onChange={(v) => setPostFxField("mobileShadows", v)} label="Sombras de los spots en celular (más pesado)" />
