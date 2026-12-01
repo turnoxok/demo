@@ -40,7 +40,8 @@ La fábrica de demos, la web 3D, el panel, las reservas, la invitación y el adm
 Nada en modo prueba sobre el admin, las demos (`demo.tuweeb.com`, la fábrica) ni las webs de clientes. Si algo de prueba llegó a publicarse, se saca enseguida y se le avisa.
 
 ## Herramientas
-Ronaldo diseña en CorelDRAW y Blender. Nada de Adobe. Nada de OpenAI ni de IA para generar diseños.
+Ronaldo diseña en CorelDRAW y Blender. Nada de Adobe.
+Diseñador IA (admin → «Diseñador IA», `herramientas/disenador/`): charla con imágenes con OpenAI para diseñar el 3D; charla primero y aplica cambios solo cuando Ronaldo dice que sí. La clave de OpenAI vive solo en la fábrica.
 
 ## Nivel
 Producto de estudio profesional: fino, liviano y rápido en el celular. Lo pesado se prepara de antemano, el contador muestra progreso real (nunca clavado) y nada queda a medio terminar en vivo.
@@ -48,7 +49,7 @@ Ante un problema de lentitud o peso: pensar qué haría un especialista en 3D y 
 
 ## Lo descartado
 - El autoservicio (que el salón arme y active su web solo).
-- Los fondos y diseños con IA.
+- Los fondos con IA y los «Bocetos» viejos (los reemplazó el Diseñador IA).
 
 ## Dónde vive cada cosa (para Claude)
 - Se publica con GitHub Pages desde `main` (dominio `demo.tuweeb.com`, archivo CNAME).
