@@ -486,6 +486,8 @@ function crmDatos_(id) {
     var base = crmLeer_(), s = base.rows.filter(function (x) { return x.demo === id; })[0] || base.rows.filter(function (x) { return x.id === id; })[0]; if (!s) return null;
     var out = { acordado: Number(s.acordado) || 0, resumen: String(s.resumen || ''), sena: 0, cobros: [] }, ch = libro_().getSheetByName('Cobros'), rh = libro_().getSheetByName('Registros');
     if (ch && ch.getLastRow() > 1) ch.getRange(2, 1, ch.getLastRow() - 1, 8).getValues().forEach(function (r) { if (String(r[0]) === s.id && Number(r[3]) > 0) out.cobros.push({ id: String(r[1]), fecha: iso_(r[2]), monto: Number(r[3]) || 0, detalle: String(r[4] || '') }); });
+    out.presupuestos = [];   // lo presupuestado en el admin (sin borradores): Mi web lo muestra con su detalle y su estado
+    if (rh && rh.getLastRow() > 1) rh.getRange(2, 1, rh.getLastRow() - 1, 8).getValues().forEach(function (r) { if (String(r[0]) === s.id && String(r[2]) === 'presupuesto' && String(r[7] || '') !== 'Borrador') out.presupuestos.push({ titulo: String(r[4] || ''), detalle: String(r[5] || ''), monto: Number(r[6]) || 0, estado: String(r[7] || ''), fecha: iso_(r[3]) }); });
     if (out.acordado > 0 && rh && rh.getLastRow() > 1) {
       var pres = rh.getRange(2, 1, rh.getLastRow() - 1, 11).getValues().filter(function (r) { return String(r[0]) === s.id && String(r[2]) === 'presupuesto'; }).pop();
       if (pres) { var t = String(pres[5] || ''), m1 = t.match(/se[ñn]a[^%$\d]{0,12}(\d{1,2})\s*%/i), m2 = t.match(/se[ñn]a[^$]{0,20}\$\s*([\d.]+)/i);
@@ -512,6 +514,7 @@ function pedPublico_(id, ped, demo) {
   var t = transferCfg_();
   return { id: id, items: items, dominio: ped.dominio || '',
     pagos: (ped.pagos || []).map(function (g) { return { id: g.id, k: g.k, fecha: g.fecha, monto: g.monto, estado: g.estado, nota: g.nota || '', archivo: g.nombreArchivo || '', archivos: (g.archivo ? 1 : 0) + (g.extra || []).length }; }).concat(pagosCrm),
+    presupuestos: crm ? (crm.presupuestos || []) : [],
     venta: (crm && crm.acordado > 0) ? { acordado: crm.acordado, resumen: crm.resumen, cobrado: crm.cobros.reduce(function (t, c) { return t + c.monto; }, 0) } : null,   // lo acordado en el admin: Mi web lo muestra aunque no haya productos cargados
     personalizada: !!demo.personalizada, cliente: !!demo.repo,
     web: (ped.web && ped.web.estado) || 'activa', venc: (ped.venc || []).map(function (v) { return { id: v.id, concepto: v.concepto, fecha: v.fecha, monto: v.monto || 0, hecho: !!v.hecho }; }),
@@ -1052,7 +1055,7 @@ function crmAdmin_(b) {
       var rid = pos >= 0 ? String(vr[pos][1]) : 'R' + Utilities.getUuid().replace(/-/g, '').slice(0, 8), fid = pos >= 0 ? vr[pos][8] : '', ta = pos >= 0 ? vr[pos][9] : '', na = pos >= 0 ? vr[pos][10] : '';
       if (b64r) { if (fid) { try { DriveApp.getFileById(String(fid)).setTrashed(true); } catch (e4) {} } var nom2 = texto_(b.nombre || '', 80).replace(/[\\\/:*?"<>|]/g, '_').replace(/\.[A-Za-z0-9]+$/, '') || tp, f2 = carp_(CARP_COMP).createFile(Utilities.newBlob(Utilities.base64Decode(b64r), tpA, 'crm_' + id + '_' + rid + '.' + extA)); fid = f2.getId(); ta = tpA; na = nom2 + '.' + extA; }
       var fr = b.fecha && !isNaN(Date.parse(b.fecha)) ? new Date(b.fecha) : (pos >= 0 ? (vr[pos][3] || new Date()) : new Date());
-      var fila2 = [id, rid, tp, fr, tit, texto_(b.detalle, 600), mto, texto_(b.estado, 40), fid, ta, na];
+      var fila2 = [id, rid, tp, fr, tit, tp === 'presupuesto' ? String(b.detalle == null ? '' : b.detalle).replace(/[\u0000-\u0009\u000b-\u001f<>]/g, ' ').replace(/\r/g, '').trim().slice(0, 3000) : texto_(b.detalle, 600), mto, texto_(b.estado, 40), fid, ta, na];
       if (pos >= 0) rhh.getRange(pos + 2, 1, 1, 11).setValues([fila2]); else rhh.appendRow(fila2);
       return { ok: true, data: { rid: rid } };
     }

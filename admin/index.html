@@ -165,7 +165,7 @@ var REGCFG={
 function regSeccion(id,tipo,lista,recargar){
   var C=REGCFG[tipo],items=lista.filter(function(r){return r.tipo===tipo}),edit=null,box=h('div',{class:'card',style:'margin-top:.7rem'});
   function pintar(){
-    var f=edit||{},tit=h('input',{type:'text',placeholder:C.tit,maxlength:'120',value:f.titulo||''}),det=h('input',{type:'text',placeholder:C.det,maxlength:'600',value:f.detalle||''}),
+    var f=edit||{},tit=h('input',{type:'text',placeholder:C.tit,maxlength:'120',value:f.titulo||''}),det=tipo==='presupuesto'?(function(t){t.value=f.detalle||'';return t})(h('textarea',{placeholder:'Detalle: un renglón por cosa. Ej:\nSalones 1 y 2: $890.000\nSalón 3: $380.000\nIncluye: web 3D, reservas y panel',maxlength:'3000',rows:'6',style:'width:100%'})):h('input',{type:'text',placeholder:C.det,maxlength:'600',value:f.detalle||''}),
       est=C.est?h('select',null,h('option',{value:''},C.estL+'…'),C.est.map(function(o){return h('option',{value:o,selected:f.estado===o},o)})):null,
       mto=C.monto?h('input',{type:'number',inputmode:'numeric',min:'0',placeholder:'Monto',value:f.monto||''}):null,
       arch=C.arch?h('input',{type:'file',accept:C.png?'image/png,image/jpeg,image/webp':'image/*,application/pdf'}):null;
