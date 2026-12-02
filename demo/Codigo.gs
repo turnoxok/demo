@@ -21,19 +21,24 @@ var TABLAS = {
   Bloqueos:    ['id', 'desde', 'hasta', 'salonId', 'turnoId', 'motivo', 'creado'],
   Reservas:    ['id', 'creada', 'actualizada', 'salonId', 'fecha', 'turnoId', 'inicio', 'fin', 'nombre', 'telefono', 'email', 'personas', 'nota',
                 'total', 'sena', 'pagado', 'saldo', 'estado', 'origen', 'metodo', 'venceEn', 'extRef', 'planId', 'plan',
-                'compId', 'compUrl', 'compNombre', 'compTipo', 'compFecha', 'compOrigen', 'codigo'],
-  Planes:      ['id', 'nombre', 'descripcion', 'precio', 'senaTipo', 'senaValor', 'orden', 'activo'],
+                'compId', 'compUrl', 'compNombre', 'compTipo', 'compFecha', 'compOrigen', 'codigo',
+                'ninoNombre', 'ninoEdad', 'ninosExtra', 'adultosExtra', 'planMonto', 'extrasMonto', 'listo', 'listoPor', 'listoEn'],   // los últimos: datos del cumpleañero y extras (se agregan solos a las hojas que ya existen)
+  Planes:      ['id', 'nombre', 'descripcion', 'precio', 'senaTipo', 'senaValor', 'orden', 'activo', 'salonId', 'descTotal', 'ninos', 'adultos'],   // ninos/adultos = cuántos incluye el combo (0 = no se fija) · salonId vacío = el plan vale para todos los salones · descTotal = % de descuento si se paga todo junto
   Contenido:   ['id', 'seccion', 'orden', 'titulo', 'texto', 'imagen', 'etiqueta', 'activo'],   // lo que muestra la página de planes: incluido, adicionales, detalle (fotos), pasos, faq
   Precios:     ['id', 'planId', 'turnoId', 'precio'],             // precio de cada plan en cada horario (si falta, vale el precio base del plan)
   Servicio:    ['clave', 'valor'],                                    // lo carga tuweeb (el cliente solo lo ve): precio del sitio, ediciones, dominio…
   ServicioPagos: ['id', 'fecha', 'monto', 'nota'],                    // cada pago del cliente a tuweeb (cuota o total)
   Pagos:       ['id', 'reservaId', 'fecha', 'monto', 'metodo', 'nota', 'creado', 'usuario'],
-  Movimientos: ['id', 'fecha', 'tipo', 'categoria', 'monto', 'descripcion', 'creado', 'usuario'],
+  Movimientos: ['id', 'fecha', 'tipo', 'categoria', 'monto', 'descripcion', 'creado', 'usuario', 'ref', 'estado'],   // estado: 'pendiente' (todavía no cobrado, no suma al balance) o vacío/'confirmado'
+  Juego:       ['id', 'fecha', 'salonId', 'turnoId', 'estado', 'inicio', 'fin', 'cupo', 'adultosMax', 'precio', 'flyer', 'creado'],   // un horario de hs de juego que la dueña habilitó a mano sobre un turno bloqueado · cupo = mesas
+  JuegoReservas: ['id', 'creada', 'actualizada', 'juegoId', 'fecha', 'salonId', 'turnoId', 'inicio', 'fin', 'nombre', 'telefono', 'email', 'adultos', 'chicos', 'total', 'pagado', 'estado', 'origen', 'metodo', 'venceEn', 'codigo',
+                'compId', 'compUrl', 'compNombre', 'compTipo', 'compFecha', 'compOrigen', 'compBorrarEn'],   // una familia = una mesa
+  Anotaciones: ['id', 'reservaId', 'texto', 'autor', 'autorNombre', 'rol', 'creada', 'editada'],   // anotaciones de cada reserva (las dejan la dueña o la encargada)
   Usuarios:    ['email', 'nombre', 'rol', 'activo', 'sal', 'claveHash'],
   Log:         ['fecha', 'usuario', 'accion', 'detalle']
 };
-var NUMS = { capacidad: 1, orden: 1, precio: 1, senaValor: 1, personas: 1, total: 1, sena: 1, pagado: 1, saldo: 1, monto: 1 };
-var BOOLS = { activo: 1 };
+var NUMS = { descTotal: 1, ninos: 1, adultos: 1, ninoEdad: 1, ninosExtra: 1, adultosExtra: 1, planMonto: 1, extrasMonto: 1, chicos: 1, cupo: 1, adultosMax: 1, ninosMax: 1, capacidad: 1, orden: 1, precio: 1, senaValor: 1, personas: 1, total: 1, sena: 1, pagado: 1, saldo: 1, monto: 1 };
+var BOOLS = { activo: 1, listo: 1 };
 var FECHAS = { fecha: 1, desde: 1, hasta: 1 };
 var HORAS = { inicio: 1, fin: 1 };
 var OCUPAN = { pendiente: 1, confirmada: 1, saldada: 1 };         // estados que ocupan el turno
@@ -45,6 +50,8 @@ var CFG_DEF = {
   transferTitular: '', transferCbu: '', transferAlias: '', transferBanco: '', transferNota: '',
   holdHorasTransferencia: 24, holdMinutosOnline: 20, autoConfirmarSinSena: true,
   emailsActivos: true, emailAdmin: '', textoConfirmacion: '', urlReservas: '',
+  /* datos del cumpleañero y extras en la reserva (apagado por defecto) */
+  pedirNino: false, extraPrecio: 0, notaEjemplo: '',
   /* textos de la página de planes (se editan en el panel) */
   pgEtiqueta: 'Planes y combos', pgTitulo: 'Elegí cómo querés festejar en *tu salón*', pgBajada: 'Combos pensados para que no tengas que preocuparte por nada. Si querés armar algo a tu medida, escribinos y lo hacemos.',
   pgDestacado: 'El más elegido', pgBotonPlan: 'Reservar este combo',
@@ -55,7 +62,7 @@ var CFG_DEF = {
   pgCtaTexto: '¿Ya sabés la fecha? Mirá qué días hay lugar y dejá tu reserva.', pgCtaBoton: 'Ver disponibilidad', pgCtaWhatsapp: 'Escribinos por WhatsApp', pgNota: 'Consultá por fechas y promociones.', pgOpiniones: false, pgOpinionesTitulo: 'Lo que dicen las familias', pgOpinionesPuntaje: '', pgOpinionesCantidad: ''
 };
 var CFG_PUBLICA = ['nombre', 'logoUrl', 'colorPrincipal', 'whatsapp', 'direccion', 'mapsUrl', 'moneda', 'mesesAnticipacion', 'antelacionHoras',
-                   'pagoTransferencia', 'pagoMercadoPago', 'urlReservas',
+                   'pagoTransferencia', 'pagoMercadoPago', 'urlReservas', 'pedirNino', 'extraPrecio', 'notaEjemplo',
                    'pgEtiqueta', 'pgTitulo', 'pgBajada', 'pgDestacado', 'pgBotonPlan', 'pgCanjeTitulo', 'pgCanjeTexto', 'pgPromoPill', 'pgPromoTitulo', 'pgPromoTexto', 'pgPromoBoton', 'pgIncluyeTitulo', 'pgIncluyeSub',
                    'pgAdicionalesTitulo', 'pgPasosTitulo', 'pgPasosSub', 'pgFaqTitulo', 'pgCtaTexto', 'pgCtaBoton', 'pgCtaWhatsapp', 'pgNota',
                    'pgOpiniones', 'pgOpinionesTitulo', 'pgOpinionesPuntaje', 'pgOpinionesCantidad'];
@@ -85,6 +92,8 @@ function rango_(ini, fin) { var a = min_(ini), b = min_(fin); if (b <= a) b += 1
 function solapan_(i1, f1, i2, f2) { var a = rango_(i1, f1), b = rango_(i2, f2); return a[0] < b[1] && b[0] < a[1]; }
 function dow_(f) { var p = f.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay(); }
 function sumarMeses_(f, n) { var p = f.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1 + n, p[2])).toISOString().slice(0, 10); }
+function sumarDias_(f, n) { var p = f.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
+function leerOpc_(n) { try { return leer_(n); } catch (e) { if (e.codigo === 'SIN_INSTALAR') return []; throw e; } }
 function inicioMs_(fecha, ini) { return Date.parse(fecha + 'T' + ini + ':00' + OFFSET); }
 /** Código corto para el cliente: 6 letras MAYÚSCULAS y números sin confusiones (sin 0/O ni 1/I/L). */
 var COD_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -103,9 +112,23 @@ function ss_() {
   var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
   return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
 }
+var COLS_OK = {};
 function hoja_(n) {
   var s = ss_().getSheetByName(n);
+  if (!s && (n === 'Anotaciones' || n === 'Juego' || n === 'JuegoReservas')) {   // pestañas agregadas después de instalar: aparecen solas la primera vez (así no hace falta reinstalar)
+    var hh = TABLAS[n]; s = ss_().insertSheet(n); s.getRange(1, 1, 1, hh.length).setValues([hh]); s.setFrozenRows(1);
+    hh.forEach(function (c, i) { if (!NUMS[c] && !BOOLS[c]) s.getRange(2, i + 1, Math.max(1, s.getMaxRows() - 1), 1).setNumberFormat('@'); });
+  }
   if (!s) throw err_('SIN_INSTALAR', 'Falta la pestaña ' + n + '. Usá el menú Weeb Reservas > Instalar.');
+  var k = (typeof RV_CTX !== 'undefined' && RV_CTX ? RV_CTX.id : '') + '|' + n;
+  if (!COLS_OK[k]) {   // si el sistema agregó columnas nuevas, las suma a la hoja (una vez por ejecución)
+    COLS_OK[k] = 1;
+    var h = TABLAS[n], w = s.getLastColumn();
+    if (h && w > 0 && w < h.length) {
+      if (s.getMaxColumns() < h.length) s.insertColumnsAfter(s.getMaxColumns(), h.length - s.getMaxColumns());
+      s.getRange(1, w + 1, 1, h.length - w).setValues([h.slice(w)]);
+    }
+  }
   return s;
 }
 function conv_(c, v) {
@@ -162,6 +185,7 @@ function guardarConfig_(p, usuario) {
     if (f) actualizar_('Config', f._row, { valor: v }); else agregar_('Config', { clave: k, valor: v });
   });
   CFG_MEMO = null; invalidar_(); log_(usuario, 'config', Object.keys(vals).join(','));
+  if (typeof rvPanelAFicha_ === 'function') rvPanelAFicha_(vals, usuario);   // en el sistema único: lo que cambia el dueño vuelve a la ficha del admin
   return configAdmin_();
 }
 function configAdmin_() { var c = config_(), o = {}; Object.keys(CFG_DEF).forEach(function (k) { o[k] = c[k]; }); return o; }
@@ -182,7 +206,7 @@ function configPublicaArmar_() {
   o.turnos = leer_('Turnos').filter(function (t) { return t.activo; }).map(function (t) { return { id: t.id, salonId: t.salonId, dias: String(t.dias), inicio: t.inicio, fin: t.fin, etiqueta: t.etiqueta, desde: t.desde, hasta: t.hasta }; });
   var pm = preciosMapa_();
   o.contenido = leer_('Contenido').filter(function (x) { return x.activo && SECCIONES[x.seccion]; }).sort(function (a, b) { return a.orden - b.orden; }).map(function (x) { return { seccion: x.seccion, titulo: x.titulo, texto: x.texto, imagen: x.imagen, etiqueta: x.etiqueta }; });
-  o.planes = planesActivos_().map(function (p) { return { id: p.id, nombre: p.nombre, descripcion: p.descripcion, precio: p.precio, sena: calcSena_(p, p.precio), senaTipo: p.senaTipo, senaValor: p.senaValor, precios: pm[p.id] || {} }; });
+  o.planes = planesActivos_().map(function (p) { return { id: p.id, nombre: p.nombre, descripcion: p.descripcion, salonId: p.salonId || '', descTotal: Number(p.descTotal) || 0, ninos: Number(p.ninos) || 0, adultos: Number(p.adultos) || 0, precio: p.precio, sena: calcSena_(p, p.precio), senaTipo: p.senaTipo, senaValor: p.senaValor, precios: pm[p.id] || {} }; });
   return o;
 }
 
@@ -237,6 +261,7 @@ function agenda_(mes, admin) {
   var cfg = config_(), hoy = hoy_(), limite = sumarMeses_(hoy, cfg.mesesAnticipacion), minMs = ahora_() + cfg.antelacionHoras * 3600000;
   var salones = leer_('Salones').filter(function (s) { return s.activo; }), turnos = leer_('Turnos');
   var reservas = leer_('Reservas').filter(function (r) { return r.fecha.indexOf(mes) === 0; }), bloqs = leer_('Bloqueos');
+  var jov = admin ? leerOpc_('Juego').filter(function (x) { return x.fecha.indexOf(mes) === 0; }) : [], jres = admin ? leerOpc_('JuegoReservas').filter(function (r) { return r.fecha.indexOf(mes) === 0 && vigente_(r); }) : [];
   var y = +mes.slice(0, 4), m = +mes.slice(5), n = new Date(Date.UTC(y, m, 0)).getUTCDate(), dias = {};
   for (var d = 1; d <= n; d++) {
     var f = mes + '-' + (d < 10 ? '0' : '') + d, lista = [];
@@ -245,8 +270,9 @@ function agenda_(mes, admin) {
         var o = ocupante_(reservas, s.id, f, t.inicio, t.fin), b = bloqueoDe_(bloqs, s.id, f, t.id), estado = 'libre';
         if (o) estado = 'ocupado'; else if (b) estado = admin ? 'bloqueado' : 'no_disponible';
         else if (f < hoy || (!admin && (inicioMs_(f, t.inicio) < minMs || f > limite))) estado = 'no_disponible';
+        var jx = jov.filter(function (x) { return x.fecha === f && x.salonId === s.id && x.turnoId === t.id; })[0] || null;
         var it = { salonId: s.id, turnoId: t.id, etiqueta: t.etiqueta, inicio: t.inicio, fin: t.fin, precio: t.precio, sena: calcSena_(t, t.precio), estado: estado };
-        if (admin) { if (o) { it.reservaId = o.id; it.nombre = o.nombre; it.reservaEstado = o.estado; } if (b) { it.bloqueoId = b.id; it.motivo = b.motivo; } }
+        if (admin) { if (jx) it.juego = { id: jx.id, estado: jx.estado, inicio: jx.inicio, fin: jx.fin, cupo: jx.cupo, adultosMax: jx.adultosMax, precio: jx.precio, flyer: jx.flyer, mesas: jres.filter(function (r) { return r.juegoId === jx.id; }).length }; if (o) { it.reservaId = o.id; it.nombre = o.nombre; it.reservaEstado = o.estado; } if (b) { it.bloqueoId = b.id; it.motivo = b.motivo; } }
         lista.push(it);
       });
     });
@@ -333,7 +359,7 @@ function comprobante_(p) {
 function reservaPublica_(r, extra) {
   var cfg = config_(), o = { id: r.id, estado: r.estado, fecha: r.fecha, inicio: r.inicio, fin: r.fin, salonId: r.salonId, nombre: r.nombre,
     total: r.total, sena: r.sena, pagado: r.pagado, saldo: r.saldo, venceEn: r.venceEn, metodo: r.metodo, plan: r.plan || '', comprobante: compPublico_(r),
-    codigo: r.codigo || '', personas: r.personas || 0, nota: r.nota || '' };
+    codigo: r.codigo || '', personas: r.personas || 0, nota: r.nota || '', ninoNombre: r.ninoNombre || '', ninoEdad: r.ninoEdad || 0, ninosExtra: r.ninosExtra || 0, adultosExtra: r.adultosExtra || 0, planMonto: r.planMonto || 0, extrasMonto: r.extrasMonto || 0 };
   o.nombre = String(r.nombre || '').split(' ')[0];   // al consultar solo se muestra el primer nombre
   if (r.estado === 'pendiente' && r.metodo === 'transferencia') {
     o.transferencia = { titular: cfg.transferTitular, cbu: cfg.transferCbu, alias: cfg.transferAlias, banco: cfg.transferBanco, nota: cfg.transferNota, importe: r.sena - r.pagado };
@@ -352,6 +378,12 @@ function reservar_(p) {
   if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) throw err_('DATO_INVALIDO', 'Email inválido');
   if (!fechaOk_(p.fecha)) throw err_('DATO_INVALIDO', 'Fecha inválida');
   var personas = Math.max(0, Math.min(1000, Math.round(Number(p.personas) || 0)));
+  var ninoNombre = txt_(p.ninoNombre, 60), ninoEdad = Math.round(Number(p.ninoEdad) || 0), nExtra = 0, aExtra = 0;
+  if (cfg.pedirNino) {   // este salón pide nombre y edad del cumpleañero/a
+    if (ninoNombre.length < 2) throw err_('DATO_INVALIDO', 'Falta el nombre del cumpleañero o cumpleañera');
+    if (ninoEdad < 1 || ninoEdad > 18) throw err_('DATO_INVALIDO', 'Falta la edad que cumple (entre 1 y 18)');
+  } else { ninoNombre = ''; ninoEdad = 0; }
+  if (cfg.extraPrecio > 0) { nExtra = Math.max(0, Math.min(200, Math.round(Number(p.ninosExtra) || 0))); aExtra = Math.max(0, Math.min(200, Math.round(Number(p.adultosExtra) || 0))); }
   return conLock_(function () {
     var t = porId_('Turnos', txt_(p.turnoId)), s = t && porId_('Salones', t.salonId);
     if (!t || !s || !s.activo || !turnoAplica_(t, p.fecha)) throw err_('TURNO_INVALIDO', 'Ese turno no está disponible ese día');
@@ -362,12 +394,18 @@ function reservar_(p) {
     if (bloqueoDe_(leer_('Bloqueos'), t.salonId, p.fecha, t.id) || ocupante_(reservas, t.salonId, p.fecha, t.inicio, t.fin)) throw err_('OCUPADO', 'Ese turno ya no está disponible');
     var pend = reservas.filter(function (r) { return vigente_(r) && r.estado === 'pendiente' && ((mail && r.email === mail) || r.telefono === tel); }).length;
     if (pend >= cfg.maxPendientesPorContacto) throw err_('DEMASIADAS_PENDIENTES', 'Ya tenés reservas pendientes de pago. Completalas o escribinos.');
-    var planes = planesActivos_(), plan = null;
+    var planes = planesActivos_().filter(function (x) { return !x.salonId || x.salonId === t.salonId; }), plan = null;   // cada salón ofrece sus combos (o los que valen para todos)
     if (planes.length) {
       plan = planes.filter(function (x) { return x.id === txt_(p.planId); })[0];
       if (!plan) throw err_('PLAN_INVALIDO', 'Elegí un plan para tu fiesta');
     }
-    var total = plan ? precioPlan_(plan, t.id) : t.precio, sena = calcSena_(plan || t, total), metodo = '', estado, vence = '';
+    var montoExtra = (nExtra + aExtra) * cfg.extraPrecio;
+    var planMonto = plan ? precioPlan_(plan, t.id) : t.precio;
+    var total = planMonto + montoExtra, sena = calcSena_(plan || t, total), metodo = '', estado, vence = '', planNom = plan ? plan.nombre : '';
+    if (plan && (plan.ninos > 0 || plan.adultos > 0)) personas = plan.ninos + plan.adultos + nExtra + aExtra;   // el combo fija cuántos entran
+    if (plan && Number(plan.descTotal) > 0 && (p.pagoTotal === true || p.pagoTotal === 'true' || p.pagoTotal === 1 || p.pagoTotal === '1')) {   // pagando todo junto hay descuento: el total baja y la "seña" es el total
+      total = Math.round(total * (100 - Math.min(100, plan.descTotal)) / 100); sena = total; planNom += ' · pago total ' + plan.descTotal + '% OFF';
+    }
     if (sena > 0) {
       metodo = p.metodo === 'mercadopago' ? 'mercadopago' : 'transferencia';
       if (metodo === 'mercadopago' && !cfg.pagoMercadoPago) throw err_('METODO_NO_DISPONIBLE', 'Ese medio de pago no está habilitado');
@@ -377,7 +415,8 @@ function reservar_(p) {
     } else estado = cfg.autoConfirmarSinSena ? 'confirmada' : 'pendiente';
     var iso = new Date(ahora_()).toISOString();
     var r = { id: nuevoId_('R'), codigo: nuevoCodigo_(), creada: iso, actualizada: iso, salonId: t.salonId, fecha: p.fecha, turnoId: t.id, inicio: t.inicio, fin: t.fin, nombre: nombre, telefono: tel, email: mail,
-      personas: personas, nota: txt_(p.nota, 400), total: total, sena: sena, pagado: 0, saldo: total, estado: estado, origen: 'web', metodo: metodo, venceEn: vence, extRef: '', planId: plan ? plan.id : '', plan: plan ? plan.nombre : '' };
+      personas: personas, nota: txt_(p.nota, 400), total: total, sena: sena, pagado: 0, saldo: total, estado: estado, origen: 'web', metodo: metodo, venceEn: vence, extRef: '', planId: plan ? plan.id : '', plan: planNom,
+      ninoNombre: ninoNombre, ninoEdad: ninoEdad, ninosExtra: nExtra, adultosExtra: aExtra, planMonto: planMonto, extrasMonto: montoExtra };
     agregar_('Reservas', r); invalidar_(); log_('web', 'reservar', r.id + ' ' + r.fecha + ' ' + r.inicio);
     notificar_(r, estado === 'confirmada' ? 'confirmada' : 'pendiente');
     return reservaPublica_(r);
@@ -417,23 +456,53 @@ function vencer_() {
     leer_('Reservas').forEach(function (r) {
       if (r.estado === 'pendiente' && r.venceEn && Date.parse(r.venceEn) <= ahora_()) { actualizar_('Reservas', r._row, { estado: 'vencida', actualizada: new Date(ahora_()).toISOString() }); n++; }
     });
+    n += juegoMantenimiento_();
     if (n) { invalidar_(); log_('sistema', 'vencer', n + ' reservas'); }
   });
 }
 
 /* ───────────────────────── mails ───────────────────────── */
+function mailFecha_(f) {
+  var d = String(f).split('-'), dt = new Date(Date.UTC(+d[0], +d[1] - 1, +d[2]));
+  return ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][dt.getUTCDay()] + ' ' + (+d[2]) + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][+d[1] - 1];
+}
+function mailPlata_(n) { return '$' + String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function mailEsc_(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function mailTextoSobre_(hex) {   // blanco u oscuro según el color de fondo, para que el botón se lea
+  var h = String(hex || '').replace('#', ''); if (h.length !== 6) return '#ffffff';
+  var c = [0, 2, 4].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) > 0.4 ? '#1d1530' : '#ffffff';
+}
+function mailArmar_(r, evento, cfg) {
+  var col = /^#[0-9a-fA-F]{6}$/.test(cfg.colorPrincipal) ? cfg.colorPrincipal : '#8149bd', txtCol = mailTextoSobre_(col);
+  var link = cfg.urlReservas ? cfg.urlReservas + (cfg.urlReservas.indexOf('?') < 0 ? '?' : '&') + 'codigo=' + r.codigo : '';
+  var ok = evento === 'confirmada', pendTransf = evento === 'pendiente' && r.metodo === 'transferencia';
+  var titulo = ok ? '¡Tu reserva está confirmada!' : '¡Recibimos tu reserva!';
+  var fila = function (k, v) { return v ? '<tr><td style="padding:7px 0;color:#6b6480;font-size:14px;width:38%;vertical-align:top">' + k + '</td><td style="padding:7px 0;color:#1d1530;font-size:15px;font-weight:bold">' + v + '</td></tr>' : ''; };
+  var extras = (r.ninosExtra || 0) + (r.adultosExtra || 0) ? ((r.ninosExtra ? r.ninosExtra + ' niño' + (r.ninosExtra > 1 ? 's' : '') : '') + (r.ninosExtra && r.adultosExtra ? ' y ' : '') + (r.adultosExtra ? r.adultosExtra + ' adulto' + (r.adultosExtra > 1 ? 's' : '') : '') + ' extra') : '';
+  var saldo = r.total - r.pagado;
+  var h = '<div style="background:#f3f0f8;padding:24px 12px;font-family:Arial,Helvetica,sans-serif"><div style="max-width:540px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(29,21,48,.12)">' +
+    '<div style="background:' + col + ';padding:22px 24px;text-align:center">' + (cfg.logoUrl && /^https?:/.test(cfg.logoUrl) ? '<img src="' + mailEsc_(cfg.logoUrl) + '" alt="' + mailEsc_(cfg.nombre) + '" height="64" style="height:64px;width:auto;max-width:240px;display:inline-block;border:0">' : '<span style="font-size:22px;font-weight:bold;color:' + txtCol + '">' + mailEsc_(cfg.nombre) + '</span>') + '</div>' +
+    '<div style="padding:26px 24px 8px"><h1 style="margin:0 0 6px;font-size:23px;color:#1d1530">' + titulo + '</h1><p style="margin:0;color:#4b4560;font-size:15px;line-height:1.5">Hola ' + mailEsc_(String(r.nombre).split(' ')[0]) + '! ' + (ok ? 'Ya tenés tu fecha reservada en ' : 'Gracias por elegir ') + mailEsc_(cfg.nombre) + '.</p></div>' +
+    '<div style="padding:8px 24px"><div style="background:#f7f5fb;border-radius:12px;padding:6px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">' +
+    fila('Fecha', mailEsc_(mailFecha_(r.fecha))) + fila('Horario', mailEsc_(r.inicio + ' a ' + r.fin + ' hs')) + (r.planMonto > 0 && extras ? fila('Combo', mailEsc_(String(r.plan).replace(/ · pago total.*$/, '')) + ' · ' + mailPlata_(r.planMonto)) + fila('Extras', mailEsc_(extras) + ' · ' + mailPlata_(r.extrasMonto)) + (r.planMonto + r.extrasMonto > r.total ? fila('Descuento por pago total', '- ' + mailPlata_(r.planMonto + r.extrasMonto - r.total)) : '') : fila('Combo', mailEsc_(r.plan))) +
+    fila('Cumpleañero/a', r.ninoNombre ? mailEsc_(r.ninoNombre) + (r.ninoEdad ? ' · cumple ' + r.ninoEdad + ' años' : '') : '') + fila('Invitados', r.personas ? String(r.personas) : '') + fila('Comentarios', mailEsc_(r.nota)) +
+    fila('Total', mailPlata_(r.total)) + (r.sena > 0 && r.sena < r.total ? fila('Seña', mailPlata_(r.sena)) : '') + (r.pagado ? fila('Pagado', mailPlata_(r.pagado)) : '') + (saldo > 0 && r.pagado ? fila('Saldo', mailPlata_(saldo)) : '') +
+    '</table></div></div>' +
+    (pendTransf ? '<div style="padding:12px 24px 0"><div style="border-left:4px solid ' + col + ';background:#fbfaf6;padding:12px 14px;border-radius:6px;font-size:14px;color:#1d1530;line-height:1.5">Para confirmar, transferí la seña de <b>' + mailPlata_(r.sena - r.pagado) + '</b> a <b>' + mailEsc_(cfg.transferAlias) + '</b>' + (cfg.transferTitular ? ' (' + mailEsc_(cfg.transferTitular) + ')' : '') + ' y mandanos el comprobante.</div></div>' : '') +
+    (cfg.textoConfirmacion ? '<p style="padding:10px 24px 0;margin:0;color:#4b4560;font-size:14px;line-height:1.5">' + mailEsc_(cfg.textoConfirmacion) + '</p>' : '') +
+    '<div style="padding:18px 24px 6px;text-align:center"><div style="color:#6b6480;font-size:13px">Tu código de reserva</div><div style="font-size:30px;font-weight:bold;letter-spacing:4px;color:#1d1530;margin:4px 0 14px">' + mailEsc_(r.codigo) + '</div>' +
+    (link ? '<a href="' + mailEsc_(link) + '" style="background:' + col + ';color:' + txtCol + ';padding:14px 26px;border-radius:10px;text-decoration:none;display:inline-block;font-weight:bold;font-size:16px">Ver mi reserva</a><div style="margin-top:12px;font-size:12px;color:#6b6480;word-break:break-all">O copiá este link: <a href="' + mailEsc_(link) + '" style="color:#6b6480">' + mailEsc_(link) + '</a></div>' : '') + '</div>' +
+    '<div style="padding:18px 24px 24px;text-align:center;color:#8a8498;font-size:12px;border-top:1px solid #eee;margin-top:18px">' + mailEsc_(cfg.nombre) + (cfg.direccion ? ' · ' + mailEsc_(cfg.direccion) : '') + '<br>Hecho con tuweeb</div></div></div>';
+  return h;
+}
 function notificar_(r, evento) {
   try {
     var cfg = config_(); if (!cfg.emailsActivos) return;
     if (MailApp.getRemainingDailyQuota() < 4) return;
-    var asunto = (evento === 'confirmada' ? 'Reserva confirmada' : 'Reserva recibida') + ' · ' + cfg.nombre;
-    var filas = '<p>Fecha: <b>' + r.fecha + '</b> · ' + r.inicio + ' a ' + r.fin + ' hs</p>' + (r.plan ? '<p>Plan: <b>' + r.plan + '</b></p>' : '') + '<p>Total: $' + r.total + (r.sena ? ' · Seña: $' + r.sena : '') + ' · Pagado: $' + r.pagado + '</p>';
     asegurarCodigo_(r);
-    var link = cfg.urlReservas ? cfg.urlReservas + (cfg.urlReservas.indexOf('?') < 0 ? '?' : '&') + 'codigo=' + r.codigo : '';
-    var cuerpo = '<div style="font-family:Arial,sans-serif;max-width:520px">' + (cfg.logoUrl ? '<img src="' + cfg.logoUrl + '" style="max-height:60px"><br>' : '') +
-      '<h2>' + asunto + '</h2><p>Hola ' + r.nombre + '!</p>' + filas +
-      (evento === 'pendiente' && r.metodo === 'transferencia' ? '<p>Para confirmar, transferí la seña a <b>' + cfg.transferAlias + '</b> (' + cfg.transferTitular + ') y mandanos el comprobante.</p>' : '') +
-      (cfg.textoConfirmacion ? '<p>' + cfg.textoConfirmacion + '</p>' : '') + '<p style="font-size:18px">Tu código de reserva: <b style="letter-spacing:2px">' + r.codigo + '</b></p>' + (link ? '<p><a href="' + link + '" style="background:#e8693a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;display:inline-block">Ver el estado de mi reserva</a></p>' : '') + '<hr><small>Hecho con tuweeb</small></div>';
+    var asunto = (evento === 'confirmada' ? 'Reserva confirmada' : 'Reserva recibida') + ' · ' + cfg.nombre;
+    var cuerpo = mailArmar_(r, evento, cfg);
     if (r.email) MailApp.sendEmail({ to: r.email, subject: asunto, htmlBody: cuerpo, name: cfg.nombre });
     if (cfg.emailAdmin) MailApp.sendEmail({ to: cfg.emailAdmin, subject: '[Panel] ' + asunto + ' - ' + r.nombre, htmlBody: cuerpo, name: 'Weeb Reservas' });
   } catch (e) { log_('sistema', 'mail_error', e.message); }
@@ -530,7 +599,7 @@ function autenticar_(token) {
   if (d.x < ahora_()) throw err_('NO_AUTORIZADO', 'La sesión venció. Volvé a entrar.');
   var u = porId_('Usuarios', d.e);
   if (!u || !u.activo || u.claveHash.slice(0, 8) !== d.v) throw err_('NO_AUTORIZADO', 'Sesión inválida');
-  return { email: u.email, rol: u.rol || 'admin' };
+  return { email: u.email, nombre: u.nombre || '', rol: u.rol || 'admin' };
 }
 
 /* ───────────────────────── panel (ADMIN) ───────────────────────── */
@@ -549,7 +618,8 @@ function validarPlan_(p) {
   var nombre = txt_(p.nombre, 60); if (!nombre) throw err_('DATO_INVALIDO', 'Falta el nombre del plan');
   var tipo = ['pct', 'monto'].indexOf(p.senaTipo) >= 0 ? p.senaTipo : 'ninguna';
   return { nombre: nombre, descripcion: txt_(p.descripcion, 400), precio: Math.max(0, num_(p.precio || 0, 'precio')), senaTipo: tipo,
-    senaValor: tipo === 'ninguna' ? 0 : Math.max(0, num_(p.senaValor || 0, 'seña')), orden: Math.round(Number(p.orden) || 0), activo: p.activo !== false };
+    senaValor: tipo === 'ninguna' ? 0 : Math.max(0, num_(p.senaValor || 0, 'seña')), orden: Math.round(Number(p.orden) || 0), activo: p.activo !== false, salonId: txt_(p.salonId, 40), descTotal: Math.max(0, Math.min(90, Number(p.descTotal) || 0)),
+    ninos: Math.max(0, Math.min(1000, Math.round(Number(p.ninos) || 0))), adultos: Math.max(0, Math.min(1000, Math.round(Number(p.adultos) || 0))) };
 }
 /** Reemplaza los precios por horario de un plan. Solo valen horarios que existen y montos mayores a 0; el resto usa el precio base. */
 function guardarPrecios_(planId, precios) {
@@ -596,7 +666,8 @@ function adminCrearReserva_(p, u) {
     var iso = new Date(ahora_()).toISOString();
     var r = { id: nuevoId_('R'), codigo: nuevoCodigo_(), creada: iso, actualizada: iso, salonId: t.salonId, fecha: p.fecha, turnoId: t.id, inicio: t.inicio, fin: t.fin, nombre: nombre, telefono: txt_(p.telefono, 30),
       email: txt_(p.email, 120).toLowerCase(), personas: Math.max(0, Math.round(Number(p.personas) || 0)), nota: txt_(p.nota, 400), total: total, sena: sena, pagado: 0, saldo: total,
-      estado: p.estado === 'pendiente' ? 'pendiente' : 'confirmada', origen: 'manual', metodo: '', venceEn: '', extRef: '', planId: plan ? plan.id : '', plan: plan ? plan.nombre : '' };
+      estado: p.estado === 'pendiente' ? 'pendiente' : 'confirmada', origen: 'manual', metodo: '', venceEn: '', extRef: '', planId: plan ? plan.id : '', plan: plan ? plan.nombre : '',
+      ninoNombre: txt_(p.ninoNombre, 60), ninoEdad: Math.max(0, Math.round(Number(p.ninoEdad) || 0)), ninosExtra: Math.max(0, Math.round(Number(p.ninosExtra) || 0)), adultosExtra: Math.max(0, Math.round(Number(p.adultosExtra) || 0)) };
     agregar_('Reservas', r);
     if (p.pago && Number(p.pago.monto) !== 0) adminPagoInterno_(r.id, p.pago, u);
     invalidar_(); log_(u.email, 'reserva_manual', r.id);
@@ -605,7 +676,8 @@ function adminCrearReserva_(p, u) {
 }
 function reservaCompleta_(id) {
   var r = porId_('Reservas', id); if (!r) throw err_('NO_ENCONTRADA', 'Reserva no encontrada'); asegurarCodigo_(r);
-  return { reserva: limpio_(r), comprobante: compAdmin_(r), pagos: leer_('Pagos').filter(function (x) { return x.reservaId === id; }).map(limpio_) };
+  var _i = {}; _i[id] = 1;
+  return { reserva: limpio_(r), notas: notasDe_(_i)[id] || [], comprobante: compAdmin_(r), pagos: leer_('Pagos').filter(function (x) { return x.reservaId === id; }).map(limpio_) };
 }
 function adminPagoInterno_(id, p, u) {
   if (!porId_('Reservas', id)) throw err_('NO_ENCONTRADA', 'Reserva no encontrada');
@@ -619,15 +691,72 @@ function caja_(mes) {
   var pagos = leer_('Pagos').filter(function (x) { return x.fecha.indexOf(mes) === 0; }), movs = leer_('Movimientos').filter(function (x) { return x.fecha.indexOf(mes) === 0; });
   var porMetodo = {}, ingRes = 0, ingExtra = 0, egr = 0;
   pagos.forEach(function (x) { ingRes += x.monto; porMetodo[x.metodo] = (porMetodo[x.metodo] || 0) + x.monto; });
-  movs.forEach(function (x) { if (x.tipo === 'ingreso') ingExtra += x.monto; else egr += x.monto; });
+  var pendJuego = 0;
+  movs.forEach(function (x) { if (x.estado === 'pendiente') pendJuego += x.monto; else if (x.tipo === 'ingreso') ingExtra += x.monto; else egr += x.monto; });   // lo pendiente (hs de juego sin cobrar) no suma al balance
   var porCobrar = leer_('Reservas').filter(function (r) { return r.fecha.indexOf(mes) === 0 && (r.estado === 'confirmada' || r.estado === 'pendiente') && r.saldo > 0; })
     .reduce(function (a, r) { return a + r.saldo; }, 0);
-  return { mes: mes, ingresosReservas: ingRes, ingresosExtra: ingExtra, egresos: egr, balance: ingRes + ingExtra - egr, porCobrar: porCobrar, porMetodo: porMetodo,
+  return { mes: mes, ingresosReservas: ingRes, ingresosExtra: ingExtra, egresos: egr, balance: ingRes + ingExtra - egr, porCobrar: porCobrar + pendJuego, pendienteJuego: pendJuego, porMetodo: porMetodo,
     pagos: pagos.map(limpio_), movimientos: movs.map(limpio_) };
 }
 
+/* ───────────────────────── encargada: ve solo los cumples confirmados que vienen, sin plata ───────────────────────── */
+var ENC_OK = { 'admin.ping': 1, 'admin.cambiarClave': 1, 'admin.encReservas': 1, 'admin.encListo': 1, 'admin.notaGuardar': 1, 'admin.notaBorrar': 1 };   // lo único que puede hacer un usuario «encargada»
+function encVisible_(r) { return !!r && (r.estado === 'confirmada' || r.estado === 'saldada') && r.fecha >= hoy_(); }
+function notasDe_(ids) {
+  var m = {}; leer_('Anotaciones').forEach(function (n) { if (ids[n.reservaId]) (m[n.reservaId] = m[n.reservaId] || []).push(limpio_(n)); });
+  Object.keys(m).forEach(function (k) { m[k].sort(function (a, b) { return a.creada < b.creada ? -1 : a.creada > b.creada ? 1 : 0; }); });
+  return m;
+}
+function reservaParaNotas_(id, u) { var r = porId_('Reservas', txt_(id)); if (!r || (u.rol !== 'admin' && !encVisible_(r))) throw err_('NO_ENCONTRADA', 'Reserva no encontrada'); return r; }
+function usuarioEncargada_(email) { var c = porId_('Usuarios', txt_(email, 120).toLowerCase()); if (!c || c.rol !== 'encargada') throw err_('NO_ENCONTRADA', 'No hay una encargada con ese mail'); return c; }
+
 var ADMIN = {
-  'admin.ping': function (p, u) { return { email: u.email, rol: u.rol }; },
+  'admin.encReservas': function () {
+    var salones = {}, planes = {}; leer_('Salones').forEach(function (s) { salones[s.id] = s.nombre; }); leer_('Planes').forEach(function (x) { planes[x.id] = x; });
+    var rs = leer_('Reservas').filter(encVisible_).sort(function (a, b) { return (a.fecha + a.inicio) < (b.fecha + b.inicio) ? -1 : 1; }), ids = {}; rs.forEach(function (r) { ids[r.id] = 1; });
+    var nm = notasDe_(ids);
+    return rs.map(function (r) {
+      var pl = planes[r.planId] || {};
+      return { id: r.id, fecha: r.fecha, inicio: r.inicio, fin: r.fin, salonId: r.salonId, salon: salones[r.salonId] || '', cliente: r.nombre, plan: String(r.plan || '').replace(/ · pago total.*$/, ''), planDetalle: pl.descripcion || '', planNinos: pl.ninos || 0, planAdultos: pl.adultos || 0,
+        ninoNombre: r.ninoNombre || '', ninoEdad: r.ninoEdad || 0, personas: r.personas || 0, ninosExtra: r.ninosExtra || 0, adultosExtra: r.adultosExtra || 0, nota: r.nota || '', listo: !!r.listo, listoPor: r.listoPor || '', listoEn: r.listoEn || '', notas: nm[r.id] || [] };
+    });
+  },
+  'admin.encListo': function (p, u) {
+    return conLock_(function () {
+      var r = reservaParaNotas_(p.id, u), si = p.listo === true || p.listo === 'true';
+      actualizar_('Reservas', r._row, { listo: si, listoPor: si ? (u.nombre || u.email) : '', listoEn: si ? new Date(ahora_()).toISOString() : '' });
+      log_(u.email, si ? 'listo' : 'no_listo', r.id); return { id: r.id, listo: si, listoPor: si ? (u.nombre || u.email) : '' };
+    });
+  },
+  'admin.notaGuardar': function (p, u) {
+    var texto = txt_(p.texto, 600); if (!texto) throw err_('DATO_INVALIDO', 'Escribí la anotación');
+    return conLock_(function () {
+      var r = reservaParaNotas_(p.reservaId, u), ahoraIso = new Date(ahora_()).toISOString();
+      if (p.id) { var n = porId_('Anotaciones', txt_(p.id)); if (!n || n.reservaId !== r.id) throw err_('NO_ENCONTRADA', 'Anotación no encontrada'); actualizar_('Anotaciones', n._row, { texto: texto, editada: ahoraIso }); }
+      else agregar_('Anotaciones', { id: nuevoId_('N'), reservaId: r.id, texto: texto, autor: u.email, autorNombre: u.nombre || '', rol: u.rol, creada: ahoraIso, editada: '' });
+      log_(u.email, 'nota', r.id); var ids = {}; ids[r.id] = 1; return notasDe_(ids)[r.id] || [];
+    });
+  },
+  'admin.notaBorrar': function (p, u) {
+    return conLock_(function () {
+      var n = porId_('Anotaciones', txt_(p.id)); if (!n) throw err_('NO_ENCONTRADA', 'Anotación no encontrada');
+      var r = reservaParaNotas_(n.reservaId, u); borrar_('Anotaciones', n._row); log_(u.email, 'nota_borrada', r.id); var ids = {}; ids[r.id] = 1; return notasDe_(ids)[r.id] || [];
+    });
+  },
+  'admin.encargadas': function () { return leer_('Usuarios').filter(function (x) { return x.rol === 'encargada'; }).map(function (x) { return { email: x.email, nombre: x.nombre }; }); },
+  'admin.encargadaGuardar': function (p, u) {
+    var email = txt_(p.email, 120).toLowerCase(), nombre = txt_(p.nombre, 60), clave = String(p.clave || '');
+    return conLock_(function () {
+      var cur = porId_('Usuarios', email);
+      if (cur && cur.rol !== 'encargada') throw err_('DATO_INVALIDO', 'Ese mail ya tiene otro acceso al panel. Usá otro mail.');
+      if (!cur && !clave) throw err_('DATO_INVALIDO', 'Falta la clave');
+      if (clave) definirUsuario_(email, clave, nombre || 'Encargada', 'encargada');
+      else actualizar_('Usuarios', cur._row, { nombre: nombre || cur.nombre || 'Encargada', activo: true });
+      log_(u.email, 'encargada_guardada', email); return { email: email, nombre: nombre || 'Encargada' };
+    });
+  },
+  'admin.encargadaQuitar': function (p, u) { return conLock_(function () { var c = usuarioEncargada_(p.email); borrar_('Usuarios', c._row); log_(u.email, 'encargada_quitada', c.email); return { ok: true }; }); },
+  'admin.ping': function (p, u) { return { email: u.email, nombre: u.nombre || '', rol: u.rol }; },
   'admin.cambiarClave': function (p, u) {
     var cur = porId_('Usuarios', u.email);
     if (!iguales_(hashClave_(String(p.actual || ''), cur.sal), cur.claveHash)) throw err_('CREDENCIALES', 'La clave actual no es correcta');
@@ -663,8 +792,9 @@ var ADMIN = {
   'admin.actualizarReserva': function (p, u) {
     return conLock_(function () {
       var r = porId_('Reservas', txt_(p.id)); if (!r) throw err_('NO_ENCONTRADA', 'Reserva no encontrada');
-      var c = {}, ok = ['nombre', 'telefono', 'email', 'nota'];
-      ok.forEach(function (k) { if (p[k] != null) c[k] = txt_(p[k], k === 'nota' ? 400 : 120); });
+      var c = {}, ok = ['nombre', 'telefono', 'email', 'nota', 'ninoNombre'];
+      ok.forEach(function (k) { if (p[k] != null) c[k] = txt_(p[k], k === 'nota' ? 400 : k === 'ninoNombre' ? 60 : 120); });
+      ['ninoEdad', 'ninosExtra', 'adultosExtra'].forEach(function (k) { if (p[k] != null) c[k] = Math.max(0, Math.round(Number(p[k]) || 0)); });
       if (p.personas != null) c.personas = Math.max(0, Math.round(num_(p.personas, 'personas')));
       if (p.planId && p.planId !== r.planId) {                              // ampliar / cambiar de plan: el total y la seña pasan a los del plan nuevo; lo ya pagado se mantiene
         var pl = porId_('Planes', txt_(p.planId, 40)); if (!pl) throw err_('PLAN_INVALIDO', 'Ese plan no existe');
@@ -711,7 +841,7 @@ var ADMIN = {
     });
   },
   'admin.desbloquear': function (p, u) {
-    return conLock_(function () { var b = porId_('Bloqueos', txt_(p.id)); if (!b) throw err_('NO_ENCONTRADO', 'Bloqueo no encontrado'); borrar_('Bloqueos', b._row); invalidar_(); log_(u.email, 'desbloquear', b.id); return { id: b.id }; });
+    return conLock_(function () { var b = porId_('Bloqueos', txt_(p.id)); if (!b) throw err_('NO_ENCONTRADO', 'Bloqueo no encontrado'); juegoAlDesbloquear_(b); borrar_('Bloqueos', b._row); invalidar_(); log_(u.email, 'desbloquear', b.id); return { id: b.id }; });
   },
   'admin.salones': function () { return leer_('Salones').sort(function (a, b) { return a.orden - b.orden; }).map(limpio_); },
   'admin.guardarSalon': function (p, u) {
@@ -742,26 +872,34 @@ var ADMIN = {
   'admin.planes': function () { var pm = preciosMapa_(); return leer_('Planes').sort(function (a, b) { return a.orden - b.orden; }).map(function (x) { var o = limpio_(x); o.precios = pm[x.id] || {}; return o; }); },
   'admin.guardarPlan': function (p, u) {
     var d = validarPlan_(p);
-    return conLock_(function () {
+    var res = conLock_(function () {
       var cur = p.id && porId_('Planes', p.id);
       if (cur) actualizar_('Planes', cur._row, d); else { d.id = nuevoId_('PL'); agregar_('Planes', d); cur = d; }
       if (p.precios && typeof p.precios === 'object') guardarPrecios_(cur.id, p.precios);
       invalidar_(); log_(u.email, 'plan', cur.id); var o = limpio_(porId_('Planes', cur.id)); o.precios = preciosMapa_()[cur.id] || {}; return o;
     });
+    if (typeof rvPlanesAFicha_ === 'function') rvPlanesAFicha_(u.email);
+    return res;
   },
   'admin.borrarPlan': function (p, u) {   // las reservas ya hechas guardan el nombre y el precio del plan, así que se puede borrar sin perder nada
-    return conLock_(function () {
+    var res = conLock_(function () {
       var x = porId_('Planes', txt_(p.id)); if (!x) throw err_('NO_ENCONTRADO', 'Plan no encontrado');
       guardarPrecios_(x.id, {}); borrar_('Planes', x._row); invalidar_(); log_(u.email, 'plan_borrado', x.id); return { id: x.id, borrado: true };
     });
+    if (typeof rvPlanesAFicha_ === 'function') rvPlanesAFicha_(u.email);
+    return res;
+  },
+  'admin.guardarLogo': function (p, u) {   // solo en el sistema único: el logo vive en la ficha y de ahí lo toman todas las páginas
+    if (typeof rvLogoAFicha_ !== 'function') throw err_('NO_DISPONIBLE', 'Este sistema no guarda el logo.');
+    return rvLogoAFicha_(p.logo, u.email);
   },
   'admin.subirFoto': subirFoto_,
   'admin.contenido': function () { return leer_('Contenido').sort(function (a, b) { return a.orden - b.orden; }).map(limpio_); },
   'admin.guardarContenido': function (p, u) {
     var sec = txt_(p.seccion, 20); if (!SECCIONES[sec]) throw err_('DATO_INVALIDO', 'Sección desconocida');
     var titulo = txt_(p.titulo, 160); if (!titulo) throw err_('DATO_INVALIDO', 'Falta el título');
-    var d = { seccion: sec, titulo: titulo, texto: txt_(p.texto, 600), imagen: /^data:image\/(jpeg|png|webp);base64,/.test(String(p.imagen || '')) ? String(p.imagen).slice(0, 900000) : txt_(p.imagen, 300), etiqueta: txt_(p.etiqueta, 60), orden: Math.round(Number(p.orden) || 0), activo: p.activo !== false };
-    if (d.imagen && !/^(https:\/\/|assets\/|\.\/assets\/|data:image\/)/i.test(d.imagen)) throw err_('DATO_INVALIDO', 'La imagen tiene que ser un link https o una foto del sitio (assets/...)');
+    var d = { seccion: sec, titulo: titulo, texto: txt_(p.texto, 600), imagen: txt_(p.imagen, 300), etiqueta: txt_(p.etiqueta, 60), orden: Math.round(Number(p.orden) || 0), activo: p.activo !== false };
+    if (d.imagen && !/^(https:\/\/|assets\/|\.\/assets\/)/i.test(d.imagen)) throw err_('DATO_INVALIDO', 'La imagen tiene que ser un link https o una foto del sitio (assets/...)');
     return conLock_(function () {
       var cur = p.id && porId_('Contenido', p.id);
       if (!cur && !p.orden) d.orden = leer_('Contenido').filter(function (x) { return x.seccion === sec; }).length + 1;
@@ -801,6 +939,10 @@ function despachar_(p, esPost) {
   if (a === 'config') return configPublica_();
   if (a === 'disponibilidad') return disponibilidad_(p);
   if (a === 'estado') return estado_(p);
+  if (a === 'juego') return juegoPublico_();
+  if (a === 'estadoJuego') return estadoJuego_(p);
+  if (a === 'reservarJuego') { if (!esPost) throw err_('METODO', 'Usá POST'); return reservarJuego_(p); }
+  if (a === 'comprobanteJuego') { if (!esPost) throw err_('METODO', 'Usá POST'); return comprobanteJuego_(p); }
   if (a === 'comprobante') { if (!esPost) throw err_('METODO', 'Usá POST'); return comprobante_(p); }
   if (a === 'olvideClave') { if (!esPost) throw err_('METODO', 'Usá POST'); return olvideClave_(p); }
   if (a === 'restablecerClave') { if (!esPost) throw err_('METODO', 'Usá POST'); return restablecerClave_(p); }
@@ -811,6 +953,7 @@ function despachar_(p, esPost) {
     if (!esPost) throw err_('METODO', 'Usá POST');
     if (!ADMIN[a]) throw err_('ACCION_DESCONOCIDA', 'Acción desconocida');
     var u = autenticar_(txt_(p.token, 1000));
+    if (u.rol !== 'admin' && !ENC_OK[a]) throw err_('NO_AUTORIZADO', 'Tu usuario no puede hacer esto');   // la encargada solo ve cumples y anota
     return ADMIN[a](p, u);
   }
   throw err_('ACCION_DESCONOCIDA', 'Acción desconocida');
@@ -832,6 +975,196 @@ function doPost(e) {
   });
 }
 
+/* ───────────────────────── HS DE JUEGO ─────────────────────────
+   Familias que anotan a sus chicos para jugar (sin fiesta) en un horario que la dueña habilita a mano:
+   - desde un turno BLOQUEADO toca «Habilitar hs de juego» y elige horario, mesas, adultos por mesa, precio por niño y flyer;
+   - NADA es automático; el turno sigue bloqueado para cumples;
+   - cada familia ocupa 1 mesa (sin importar cuántos chicos); el cupo es de mesas; los adultos no pagan, cada niño paga el precio;
+   - la mesa queda guardada 15 minutos para pagar (transferencia + comprobante); la dueña confirma, marca efectivo o transferencia. */
+var JUEGO_HOLD_MIN = 15, JUEGO_CARPETA = 'Comprobantes hs de juego', JUEGO_DIAS_COMP = 7;
+function juegoSlots_(desde, hasta, admin) {
+  var salones = leer_('Salones'), ahora = ahora_();
+  var jr = leerOpc_('JuegoReservas').filter(function (r) { return r.fecha >= desde && r.fecha <= hasta && vigente_(r); });
+  return leerOpc_('Juego').filter(function (x) { return x.fecha >= desde && x.fecha <= hasta && (admin || (x.estado === 'abierto' && inicioMs_(x.fecha, x.fin) > ahora)); })
+    .sort(function (a, b) { var ka = a.fecha + a.inicio + a.salonId, kb = b.fecha + b.inicio + b.salonId; return ka < kb ? -1 : ka > kb ? 1 : 0; })
+    .map(function (x) {
+      var z = salones.filter(function (q) { return q.id === x.salonId; })[0], mias = jr.filter(function (r) { return r.juegoId === x.id; }), cupo = x.cupo > 0 ? x.cupo : 10;
+      return { id: x.id, fecha: x.fecha, salonId: x.salonId, salon: z ? z.nombre : '', turnoId: x.turnoId, inicio: x.inicio, fin: x.fin, estado: x.estado, cupo: cupo, precio: x.precio, adultosMax: x.adultosMax > 0 ? x.adultosMax : 4, flyer: x.flyer,
+        anotados: mias.length, chicos: mias.reduce(function (a, r) { return a + r.chicos; }, 0), libres: Math.max(0, cupo - mias.length), completo: mias.length >= cupo };
+    });
+}
+function juegoPublico_() { var hoy = hoy_(); return { slots: juegoSlots_(hoy, sumarDias_(hoy, 365), false) }; }
+/** Lo que ve la familia de su reserva (con los datos de pago mientras falte pagar). */
+function juegoPublica_(r) {
+  var cfg = config_(), z = porId_('Salones', r.salonId), vencida = r.estado === 'pendiente' && r.venceEn && Date.parse(r.venceEn) <= ahora_();
+  var o = { id: r.id, codigo: r.codigo, estado: vencida ? 'vencida' : r.estado, fecha: r.fecha, inicio: r.inicio, fin: r.fin, salon: z ? z.nombre : '', nombre: String(r.nombre || '').split(' ')[0], adultos: r.adultos, chicos: r.chicos, total: r.total, pagado: r.pagado, venceEn: r.venceEn,
+    comprobante: r.compFecha ? { nombre: r.compNombre, fecha: r.compFecha, borrado: !r.compId } : null };
+  if (r.estado === 'pendiente' && !vencida) o.transferencia = { titular: cfg.transferTitular, cbu: cfg.transferCbu, alias: cfg.transferAlias, banco: cfg.transferBanco, nota: cfg.transferNota, importe: r.total - r.pagado };
+  return o;
+}
+function reservarJuego_(p) {
+  if (txt_(p.web) !== '') throw err_('RECHAZADO', 'Solicitud rechazada');
+  var cfg = config_(), nombre = txt_(p.nombre, 80), tel = txt_(p.telefono, 30), email = txt_(p.email, 120).toLowerCase(), chicos = Math.round(Number(p.chicos)), adultos = Math.round(Number(p.adultos) || 0);
+  if (nombre.length < 3 || nombre.indexOf(' ') < 0) throw err_('DATO_INVALIDO', 'Escribí tu nombre y apellido');
+  if (tel.replace(/\D/g, '').length < 6) throw err_('DATO_INVALIDO', 'Escribí tu WhatsApp');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw err_('DATO_INVALIDO', 'Escribí tu mail para mandarte la confirmación');
+  if (!(chicos >= 1 && chicos <= 50)) throw err_('DATO_INVALIDO', 'Poné cuántos niños van');
+  return conLock_(function () {
+    var sl = leerOpc_('Juego').filter(function (x) { return x.id === txt_(p.juegoId, 40); })[0];
+    if (!sl || sl.estado !== 'abierto' || inicioMs_(sl.fecha, sl.fin) <= ahora_()) throw err_('NO_DISPONIBLE', 'Ese horario ya no está disponible');
+    var tope = sl.adultosMax > 0 ? sl.adultosMax : 4;
+    if (adultos < 0 || adultos > tope) throw err_('CUPO', 'Por mesa entran hasta ' + tope + (tope === 1 ? ' adulto' : ' adultos'));
+    var vivas = leerOpc_('JuegoReservas').filter(function (r) { return vigente_(r); });
+    if (vivas.filter(function (r) { return r.juegoId === sl.id; }).length >= (sl.cupo > 0 ? sl.cupo : 10)) throw err_('COMPLETO', 'Se completaron las mesas de ese horario');
+    if (vivas.filter(function (r) { return r.estado === 'pendiente' && r.telefono === tel; }).length >= cfg.maxPendientesPorContacto) throw err_('DEMASIADAS_PENDIENTES', 'Ya tenés reservas esperando el pago. Completalas o escribinos.');
+    var total = chicos * sl.precio, conPago = total > 0 && cfg.pagoTransferencia, iso = new Date(ahora_()).toISOString();
+    var r = { id: nuevoId_('J'), codigo: nuevoCodigo_(), creada: iso, actualizada: iso, juegoId: sl.id, fecha: sl.fecha, salonId: sl.salonId, turnoId: sl.turnoId, inicio: sl.inicio, fin: sl.fin, nombre: nombre, telefono: tel, email: email, adultos: adultos, chicos: chicos,
+      total: total, pagado: 0, estado: conPago ? 'pendiente' : 'confirmada', origen: 'web', metodo: conPago ? 'transferencia' : '', venceEn: conPago ? new Date(ahora_() + JUEGO_HOLD_MIN * 60000).toISOString() : '' };
+    agregar_('JuegoReservas', r); juegoCaja_(r, 'web'); invalidar_(); log_('web', 'reservarJuego', r.id + ' ' + r.fecha + ' ' + r.inicio + ' x' + chicos);
+    juegoMail_(r); juegoAvisos_(r, 'Nueva reserva de hs de juego');
+    return juegoPublica_(r);
+  });
+}
+function estadoJuego_(p) {
+  var id = txt_(p.id, 40), cod = normCodigo_(p.codigo), cache = CacheService.getScriptCache(), r = null;
+  if (id) r = leerOpc_('JuegoReservas').filter(function (x) { return x.id === id; })[0] || null;
+  else if (cod) {
+    if (Number(cache.get('cf') || 0) >= 40) throw err_('DEMASIADOS_INTENTOS', 'Hubo demasiados intentos. Probá de nuevo en unos minutos.');
+    r = leerOpc_('JuegoReservas').filter(function (x) { return x.codigo === cod; })[0] || null; if (!r) cache.put('cf', String(Number(cache.get('cf') || 0) + 1), 900);
+  }
+  if (!r) throw err_('NO_ENCONTRADA', 'No encontramos esa reserva. Revisá el código.');
+  return juegoPublica_(r);
+}
+/* ── mails: a la familia (personalizado), a la dueña y a la encargada ── */
+function juegoMailHtml_(r, cfg) {
+  var col = /^#[0-9a-fA-F]{6}$/.test(cfg.colorPrincipal) ? cfg.colorPrincipal : '#8149bd', tc = mailTextoSobre_(col), z = porId_('Salones', r.salonId), conf = r.estado === 'confirmada', falta = r.total - r.pagado;
+  var link = cfg.urlReservas ? cfg.urlReservas.replace(/reservar\/?(\?.*)?$/, '') + 'hs-de-juego/?codigo=' + r.codigo : '';
+  var fila = function (k, v) { return '<tr><td style="padding:7px 0;color:#6b6480;font-size:14px;width:38%">' + k + '</td><td style="padding:7px 0;color:#1d1530;font-size:15px;font-weight:bold">' + v + '</td></tr>'; };
+  return '<div style="background:#f3f0f8;padding:24px 12px;font-family:Arial,Helvetica,sans-serif"><div style="max-width:540px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden">' +
+    '<div style="background:' + col + ';padding:22px 24px;text-align:center">' + (cfg.logoUrl && /^https?:/.test(cfg.logoUrl) ? '<img src="' + mailEsc_(cfg.logoUrl) + '" alt="' + mailEsc_(cfg.nombre) + '" height="64" style="height:64px;width:auto;border:0">' : '<span style="font-size:22px;font-weight:bold;color:' + tc + '">' + mailEsc_(cfg.nombre) + '</span>') + '</div>' +
+    '<div style="padding:26px 24px 8px"><h1 style="margin:0 0 6px;font-size:23px;color:#1d1530">' + (conf ? '¡Tu mesa en hs de juego está confirmada!' : '¡Reservaste tu mesa en hs de juego!') + '</h1><p style="margin:0;color:#4b4560;font-size:15px;line-height:1.5">Hola ' + mailEsc_(String(r.nombre).split(' ')[0]) + '! ' +
+    (conf ? 'Te esperamos para que los chicos jueguen.' : 'Para dejarla confirmada, pagá y subí el comprobante. <b>Tu mesa queda guardada ' + JUEGO_HOLD_MIN + ' minutos</b>: si no se paga en ese tiempo, se libera.') + '</p></div>' +
+    '<div style="padding:8px 24px"><div style="background:#f7f5fb;border-radius:12px;padding:6px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">' +
+    fila('Día', mailEsc_(mailFecha_(r.fecha))) + fila('Horario', mailEsc_(r.inicio + ' a ' + r.fin + ' hs')) + fila('Salón', mailEsc_(z ? z.nombre : '')) + fila('Niños', String(r.chicos)) + fila('Adultos', String(r.adultos)) + fila('Total', mailPlata_(r.total)) + (r.pagado ? fila('Pagado', mailPlata_(r.pagado)) : '') + '</table></div></div>' +
+    (!conf && falta > 0 ? '<div style="padding:12px 24px 0"><div style="border-left:4px solid ' + col + ';background:#fbfaf6;padding:12px 14px;border-radius:6px;font-size:14px;color:#1d1530;line-height:1.5">Transferí <b>' + mailPlata_(falta) + '</b> a <b>' + mailEsc_(cfg.transferAlias) + '</b>' + (cfg.transferTitular ? ' (' + mailEsc_(cfg.transferTitular) + ')' : '') + ' y subí el comprobante desde el botón de abajo, o mandalo por WhatsApp.</div></div>' : '') +
+    '<div style="padding:18px 24px 6px;text-align:center"><div style="color:#6b6480;font-size:13px">Tu código</div><div style="font-size:30px;font-weight:bold;letter-spacing:4px;color:#1d1530;margin:4px 0 14px">' + mailEsc_(r.codigo) + '</div>' +
+    (link ? '<a href="' + mailEsc_(link) + '" style="background:' + col + ';color:' + tc + ';padding:14px 26px;border-radius:10px;text-decoration:none;display:inline-block;font-weight:bold;font-size:16px">' + (conf ? 'Ver mi reserva' : 'Subir comprobante') + '</a>' : '') + '</div>' +
+    '<div style="padding:18px 24px 24px;text-align:center;color:#8a8498;font-size:12px;border-top:1px solid #eee;margin-top:18px">' + mailEsc_(cfg.nombre) + (cfg.direccion ? ' · ' + mailEsc_(cfg.direccion) : '') + '</div></div></div>';
+}
+function juegoMail_(r) {
+  try { var cfg = config_(); if (!cfg.emailsActivos || !r.email || MailApp.getRemainingDailyQuota() < 6) return;
+    MailApp.sendEmail({ to: r.email, subject: (r.estado === 'confirmada' ? 'Mesa confirmada en hs de juego' : 'Reservaste tu mesa en hs de juego') + ' · ' + cfg.nombre, htmlBody: juegoMailHtml_(r, cfg), name: cfg.nombre });
+  } catch (e) { log_('sistema', 'mail_error', e.message); }
+}
+/** Aviso a la dueña (con plata y contacto) y a las encargadas (solo lo que necesitan para preparar, sin plata). */
+function juegoAvisos_(r, titulo) {
+  try { var cfg = config_(); if (!cfg.emailsActivos) return;
+    var z = porId_('Salones', r.salonId), cuando = mailFecha_(r.fecha) + ', ' + r.inicio + ' a ' + r.fin + ' hs · ' + (z ? z.nombre : ''), quien = r.nombre + ' (' + r.adultos + (r.adultos === 1 ? ' adulto' : ' adultos') + ' y ' + r.chicos + (r.chicos === 1 ? ' niño' : ' niños') + ')';
+    var enviar = function (to, txt) { if (to && MailApp.getRemainingDailyQuota() > 3) MailApp.sendEmail({ to: to, subject: '[hs de juego] ' + titulo + ' · ' + r.nombre, htmlBody: '<p style="font-family:Arial,sans-serif;font-size:15px">' + mailEsc_(txt) + '</p>', name: cfg.nombre }); };
+    enviar(cfg.emailAdmin, titulo + ': ' + quien + ' · ' + cuando + ' · Total ' + mailPlata_(r.total) + ' · Estado: ' + (r.estado === 'confirmada' ? 'pagada' : 'falta el pago') + ' · WhatsApp ' + r.telefono + '.');
+    leerOpc_('Usuarios').filter(function (u) { return u.rol === 'encargada' && u.activo && u.email; }).forEach(function (u) { enviar(u.email, titulo + ': ' + quien + ' · ' + cuando + '.'); });
+  } catch (e) { log_('sistema', 'mail_error', e.message); }
+}
+/* ── comprobantes (la imagen se borra a los 7 días, el dato queda) ── */
+function juegoArchivo_(p) {
+  var tipo = txt_(p.tipo, 60).toLowerCase(), ext = COMP_TIPOS[tipo]; if (!ext) throw err_('ARCHIVO_INVALIDO', 'Subí una foto (JPG, PNG) o un PDF');
+  var b64 = String(p.datos || '').replace(/^data:[^,]*,/, '').replace(/\s/g, ''); if (!b64) throw err_('ARCHIVO_INVALIDO', 'El archivo llegó vacío');
+  if (b64.length * 0.75 > COMP_MAX) throw err_('ARCHIVO_GRANDE', 'El archivo pesa demasiado (máximo 6 MB)');
+  return { tipo: tipo, ext: ext, bytes: Utilities.base64Decode(b64), nombre: txt_(p.nombre, 80).replace(/[\\\/:*?"<>|]/g, '_') || ('comprobante.' + ext) };
+}
+function juegoGuardarComp_(id, p, origen) {
+  var r = leerOpc_('JuegoReservas').filter(function (x) { return x.id === id; })[0]; if (!r) throw err_('NO_ENCONTRADA', 'Reserva no encontrada');
+  var a = juegoArchivo_(p), it = DriveApp.getFoldersByName(JUEGO_CARPETA), c = it.hasNext() ? it.next() : DriveApp.createFolder(JUEGO_CARPETA), f = c.createFile(Utilities.newBlob(a.bytes, a.tipo, 'Juego ' + r.id + ' · ' + r.nombre + '.' + a.ext));
+  try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { log_('sistema', 'comp_share_error', e.message); }
+  compBorrarArchivo_(r.compId);
+  actualizar_('JuegoReservas', r._row, { compId: f.getId(), compUrl: f.getUrl(), compNombre: a.nombre, compTipo: a.ext, compFecha: new Date(ahora_()).toISOString(), compOrigen: origen, venceEn: '', compBorrarEn: new Date(ahora_() + JUEGO_DIAS_COMP * 864e5).toISOString(), actualizada: new Date(ahora_()).toISOString() });
+  invalidar_(); return id;
+}
+function comprobanteJuego_(p) {
+  var id = txt_(p.id, 40), r = leerOpc_('JuegoReservas').filter(function (x) { return x.id === id; })[0]; if (!r) throw err_('NO_ENCONTRADA', 'Reserva no encontrada');
+  if (r.estado === 'cancelada' || r.estado === 'vencida' || (r.estado === 'pendiente' && r.venceEn && Date.parse(r.venceEn) <= ahora_())) throw err_('NO_DISPONIBLE', 'Esta reserva ya no admite comprobantes. Escribinos por WhatsApp.');
+  return conLock_(function () {
+    juegoGuardarComp_(id, p, 'cliente'); log_('web', 'comprobanteJuego', id); r = leerOpc_('JuegoReservas').filter(function (x) { return x.id === id; })[0]; juegoAvisos_(r, 'Subieron el comprobante');
+    return juegoPublica_(r);
+  });
+}
+/** Vence las que no pagaron en 15 minutos (las que ya tienen comprobante no vencen: las resuelve la dueña) (libera la mesa y saca el pendiente de la caja) y borra imágenes de comprobantes con más de 7 días. */
+function juegoMantenimiento_() {
+  var n = 0;
+  leerOpc_('JuegoReservas').forEach(function (r) {
+    if (r.estado === 'pendiente' && r.venceEn && Date.parse(r.venceEn) <= ahora_()) { actualizar_('JuegoReservas', r._row, { estado: 'vencida', actualizada: new Date(ahora_()).toISOString() }); juegoCaja_(leerOpc_('JuegoReservas').filter(function (x) { return x.id === r.id; })[0], 'sistema'); n++; }
+    else if (r.compId && r.compBorrarEn && Date.parse(r.compBorrarEn) <= ahora_()) { compBorrarArchivo_(r.compId); actualizar_('JuegoReservas', r._row, { compId: '', compUrl: '', compTipo: '', compNombre: 'Imagen borrada a los 7 días', compBorrarEn: '' }); }
+  });
+  return n;
+}
+/** Lo cobrado (o pendiente) de hs de juego queda en la caja: una fila por reserva. */
+function juegoCaja_(r, usuario) {
+  var d = r.nombre + ' · ' + r.chicos + (r.chicos === 1 ? ' niño' : ' niños') + ' · hs de juego ' + r.fecha + ' ' + r.inicio, m = leerOpc_('Movimientos').filter(function (x) { return x.ref === r.id; })[0], viva = r.estado === 'pendiente' || r.estado === 'confirmada';
+  if (!viva) { if (m && !(r.pagado > 0)) borrar_('Movimientos', m._row); return; }
+  if (!(r.pagado > 0) && !(r.total > 0)) { if (m) borrar_('Movimientos', m._row); return; }
+  var cobrado = r.pagado > 0, monto = cobrado ? r.pagado : r.total, est = cobrado ? 'confirmado' : 'pendiente';
+  if (m) actualizar_('Movimientos', m._row, { monto: monto, descripcion: d, estado: est });
+  else agregar_('Movimientos', { id: nuevoId_('M'), fecha: hoy_(), tipo: 'ingreso', categoria: 'Hs de juego', monto: monto, descripcion: d, creado: new Date(ahora_()).toISOString(), usuario: usuario || '', ref: r.id, estado: est });
+}
+/** Al sacar un bloqueo: si ese horario tenía hs de juego sin familias, se saca; con familias anotadas no se puede. */
+function juegoAlDesbloquear_(b) {
+  var resto = leer_('Bloqueos').filter(function (x) { return x.id !== b.id; });
+  var tocados = leerOpc_('Juego').filter(function (x) { return x.fecha >= b.desde && x.fecha <= (b.hasta || b.desde) && (!b.salonId || b.salonId === '*' || b.salonId === x.salonId) && (!b.turnoId || b.turnoId === '*' || b.turnoId === x.turnoId) && !bloqueoDe_(resto, x.salonId, x.fecha, x.turnoId); });
+  var vivas = leerOpc_('JuegoReservas').filter(function (r) { return vigente_(r); });
+  tocados.forEach(function (x) { if (vivas.some(function (r) { return r.juegoId === x.id; })) throw err_('CON_ANOTADOS', 'Hay familias anotadas en hs de juego en ese horario. Cancelá esas reservas primero.'); });
+  tocados.sort(function (a, c) { return c._row - a._row; }).forEach(function (x) { borrar_('Juego', x._row); });
+}
+function juegoDetalle_(id) {
+  var r = leerOpc_('JuegoReservas').filter(function (x) { return x.id === id; })[0]; if (!r) throw err_('NO_ENCONTRADA', 'Reserva no encontrada');
+  var z = porId_('Salones', r.salonId), v = r.estado === 'pendiente' && r.venceEn && Date.parse(r.venceEn) <= ahora_(), o = limpio_(r); if (v) o.estado = 'vencida';
+  return { reserva: o, salon: z ? z.nombre : '', comprobante: r.compFecha ? { id: r.compId, url: r.compUrl, nombre: r.compNombre, tipo: r.compTipo, fecha: r.compFecha, origen: r.compOrigen, borraEn: r.compBorrarEn, borrado: !r.compId } : null };
+}
+Object.assign(ADMIN, {
+  'admin.juego': function (p) {
+    var hoy = hoy_(), d = fechaOk_(p.desde) ? p.desde : sumarDias_(hoy, -30), h = fechaOk_(p.hasta) ? p.hasta : sumarDias_(hoy, 365), z = leer_('Salones');
+    var reservas = leerOpc_('JuegoReservas').filter(function (r) { return r.fecha >= d && r.fecha <= h; }).sort(function (a, b) { var ka = a.fecha + a.inicio + a.creada, kb = b.fecha + b.inicio + b.creada; return ka < kb ? -1 : 1; }).map(function (r) {
+      var o = limpio_(r), s = z.filter(function (q) { return q.id === r.salonId; })[0]; o.salon = s ? s.nombre : ''; if (o.estado === 'pendiente' && o.venceEn && Date.parse(o.venceEn) <= ahora_()) o.estado = 'vencida'; delete o.compUrl; delete o.compId; return o; });
+    return { hoy: hoy, slots: juegoSlots_(d, h, true), reservas: reservas };
+  },
+  /** estado: abierto (crea o cambia) | cerrado (no se anotan más) | quitar (saca hs de juego del horario, solo sin familias). Sobre un turno bloqueado. */
+  'admin.juegoSlot': function (p, u) {
+    var f = txt_(p.fecha, 10), est = txt_(p.estado, 10) || 'abierto'; if (!fechaOk_(f)) throw err_('DATO_INVALIDO', 'Fecha inválida');
+    if (['abierto', 'cerrado', 'quitar'].indexOf(est) < 0) throw err_('DATO_INVALIDO', 'Estado inválido');
+    return conLock_(function () {
+      var t = porId_('Turnos', txt_(p.turnoId)), z = t && porId_('Salones', t.salonId); if (!t || !z || !turnoAplica_(t, f)) throw err_('TURNO_INVALIDO', 'Ese turno no existe ese día');
+      var x = leerOpc_('Juego').filter(function (q) { return q.fecha === f && q.salonId === z.id && q.turnoId === t.id; })[0] || null, mesas = x ? leerOpc_('JuegoReservas').filter(function (r) { return r.juegoId === x.id && vigente_(r); }).length : 0;
+      if (est === 'quitar') { if (mesas) throw err_('CON_ANOTADOS', 'Hay familias anotadas: cancelá esas reservas primero.'); if (x) borrar_('Juego', x._row); invalidar_(); log_(u.email, 'juegoQuitar', f + ' ' + t.id); return { ok: true }; }
+      if (!bloqueoDe_(leer_('Bloqueos'), z.id, f, t.id)) throw err_('NO_BLOQUEADO', 'Primero bloqueá ese horario para habilitarlo como hs de juego');
+      var ini = txt_(p.inicio, 5) || (x && x.inicio) || t.inicio, fin = txt_(p.fin, 5) || (x && x.fin) || t.fin;
+      if (!horaOk_(ini) || !horaOk_(fin) || fin <= ini) throw err_('DATO_INVALIDO', 'Revisá el horario de comienzo y de fin');
+      var cupo = Math.round(Number(p.cupo)), ad = Math.round(Number(p.adultosMax)), pr = Math.round(Number(p.precio));
+      if (!(cupo >= 1 && cupo <= 200)) throw err_('DATO_INVALIDO', 'Poné cuántas mesas hay (1 o más)'); if (cupo < mesas) throw err_('CUPO', 'Ya hay ' + mesas + ' mesas anotadas: no podés dejar menos');
+      if (!(ad >= 1 && ad <= 20)) throw err_('DATO_INVALIDO', 'Poné cuántos adultos entran por mesa'); if (!(pr >= 0)) throw err_('DATO_INVALIDO', 'Poné el precio por niño');
+      var o = { fecha: f, salonId: z.id, turnoId: t.id, estado: est, inicio: ini, fin: fin, cupo: cupo, adultosMax: ad, precio: pr, flyer: txt_(p.flyer, 500) };
+      if (x) actualizar_('Juego', x._row, o); else { o.id = nuevoId_('JG'); o.creado = new Date(ahora_()).toISOString(); agregar_('Juego', o); }
+      invalidar_(); log_(u.email, 'juegoSlot', f + ' ' + t.id + ' ' + est); return { ok: true };
+    });
+  },
+  'admin.juegoReserva': function (p) { return juegoDetalle_(txt_(p.id, 40)); },
+  /** La dueña confirma el pago: marca efectivo o transferencia (y el monto, por defecto el total). Entra a la caja y le llega el mail a la familia. */
+  'admin.juegoPago': function (p, u) { return conLock_(function () {
+    var r = leerOpc_('JuegoReservas').filter(function (x) { return x.id === txt_(p.id, 40); })[0]; if (!r) throw err_('NO_ENCONTRADA', 'Reserva no encontrada');
+    if (r.estado === 'cancelada') throw err_('ESTADO', 'La reserva está cancelada');
+    var metodo = txt_(p.metodo, 20); if (['efectivo', 'transferencia'].indexOf(metodo) < 0) throw err_('DATO_INVALIDO', 'Elegí si pagaron en efectivo o por transferencia');
+    var monto = p.monto != null && p.monto !== '' ? num_(p.monto, 'monto') : r.total; if (monto < 0) throw err_('DATO_INVALIDO', 'Monto inválido');
+    var antes = r.estado; actualizar_('JuegoReservas', r._row, { pagado: monto, metodo: metodo, estado: 'confirmada', venceEn: '', actualizada: new Date(ahora_()).toISOString() });
+    r = leerOpc_('JuegoReservas').filter(function (x) { return x.id === r.id; })[0]; juegoCaja_(r, u.email); invalidar_(); log_(u.email, 'juegoPago', r.id + ' ' + metodo + ' ' + monto);
+    if (antes !== 'confirmada') { juegoMail_(r); juegoAvisos_(r, 'Mesa confirmada'); }
+    return juegoDetalle_(r.id); }); },
+  'admin.juegoCancelar': function (p, u) { return conLock_(function () {
+    var r = leerOpc_('JuegoReservas').filter(function (x) { return x.id === txt_(p.id, 40); })[0]; if (!r) throw err_('NO_ENCONTRADA', 'Reserva no encontrada');
+    actualizar_('JuegoReservas', r._row, { estado: 'cancelada', venceEn: '', actualizada: new Date(ahora_()).toISOString() }); juegoCaja_(leerOpc_('JuegoReservas').filter(function (x) { return x.id === r.id; })[0], u.email); invalidar_(); log_(u.email, 'juegoCancelar', r.id); return juegoDetalle_(r.id); }); },
+  'admin.juegoComprobante': function (p, u) { return conLock_(function () { var id = txt_(p.id, 40); juegoGuardarComp_(id, p, 'dueño'); log_(u.email, 'juegoComprobante', id); return juegoDetalle_(id); }); },
+  'admin.juegoComprobanteEliminar': function (p, u) { return conLock_(function () {
+    var r = leerOpc_('JuegoReservas').filter(function (x) { return x.id === txt_(p.id, 40); })[0]; if (!r) throw err_('NO_ENCONTRADA', 'Reserva no encontrada');
+    compBorrarArchivo_(r.compId); actualizar_('JuegoReservas', r._row, { compId: '', compUrl: '', compTipo: '', compNombre: 'Imagen borrada', compBorrarEn: '' }); invalidar_(); return juegoDetalle_(r.id); }); }
+});
+
 /* ───────────────────────── instalación / mantenimiento ───────────────────────── */
 var PLANES_EJEMPLO = [
   { nombre: 'Combo Despegue', descripcion: 'Hasta 15 invitados · 3 horas de salón con juegos · 2 animadores · mesa dulce básica · cotillón', precio: 180000, orden: 1 },
@@ -850,7 +1183,7 @@ function cargarPlanesEjemplo_() {
   return n;
 }
 function onOpen() {
-  try { SpreadsheetApp.getUi().createMenu('Weeb Reservas').addItem('Instalar / reparar hojas', 'instalar').addItem('Crear o cambiar usuario del panel', 'menuUsuario_').addItem('Cargar planes de ejemplo (Despegue, Órbita, Galaxia)', 'cargarPlanesEjemplo_').addItem('Hacer backup ahora', 'backup_').addToUi(); } catch (e) {}
+  try { var m = SpreadsheetApp.getUi().createMenu('Weeb Reservas').addItem('Instalar / reparar hojas', 'instalar').addItem('Crear o cambiar usuario del panel', 'menuUsuario_').addItem('Cargar planes de ejemplo (Despegue, Órbita, Galaxia)', 'cargarPlanesEjemplo_').addItem('Hacer backup ahora', 'backup_'); if (typeof cargarQuokka_ === 'function') m.addItem('Cargar datos de Quokka', 'cargarQuokka_'); m.addToUi(); } catch (e) {}
 }
 function menuUsuario_() {
   var ui = SpreadsheetApp.getUi(), a = ui.prompt('Usuario del panel', 'Mail del dueño:', ui.ButtonSet.OK_CANCEL); if (a.getSelectedButton() !== ui.Button.OK) return;

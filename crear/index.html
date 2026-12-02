@@ -199,9 +199,9 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); }, S = { logo: '', svg: '', logo3d: '', c1: '#8149bd', c2: '', c3: '', c4: '', silC: '', gr: 'medio', png: '', planes: 'ej', plan: [] }, MASK = null, SILS = {}, CFG = { fabrica: '', whatsapp: '' };
   /* Planes de ejemplo (mismos del sitio base): nombre, precio base y descripción corta. */
-  var EJ = [{ nombre: 'Combo Básico', precio: 180000, descripcion: '3 horas · hasta 30 invitados. Salón con juegos, mozo, cocinera y auxiliar de juegos, mesa para candy bar y vajilla.' },
-            { nombre: 'Combo Clásico', precio: 260000, descripcion: '3 horas · hasta 50 invitados. Todo lo del Combo Básico, más personal de atención y animación y baile.' },
-            { nombre: 'Combo Premium', precio: 380000, descripcion: '4 horas · hasta 80 invitados. Todo lo del Combo Clásico, 2 mozos y juegos especiales incluidos.' }];
+  var EJ = [{ nombre: 'Combo Básico', precio: 180000, descripcion: '3 horas · 30 niños y 20 adultos. Salón con juegos, mozo, cocinera y auxiliar de juegos, mesa para candy bar y vajilla.' },
+            { nombre: 'Combo Clásico', precio: 260000, descripcion: '3 horas · 50 niños y 30 adultos. Todo lo del Combo Básico, más personal de atención y animación y baile.' },
+            { nombre: 'Combo Premium', precio: 380000, descripcion: '4 horas · 80 niños y 50 adultos. Todo lo del Combo Clásico, 2 mozos y juegos especiales incluidos.' }];
   fetch('config.json?v=1').then(function (r) { return r.json(); }).then(function (c) { CFG = c; ayudaWsp(); }).catch(function () {});
 
   function mostrar(n) { ['p1', 'p2', 'p3', 'p4'].forEach(function (x) { $(x).hidden = x !== 'p' + n; }); window.scrollTo(0, 0); }

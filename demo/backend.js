@@ -36,6 +36,8 @@
       return Object.assign(h, {
         getLastRow: function () { var l = 0; h.filas.forEach(function (f, i) { if (f.some(function (x) { return x !== '' && x != null; })) l = i + 1; }); return l; },
         getMaxRows: function () { return 1000; }, setFrozenRows: function (n) { h.frozen = n; },
+        getLastColumn: function () { var l = 0; h.filas.forEach(function (f) { f.forEach(function (x, j) { if (x !== '' && x != null) l = Math.max(l, j + 1); }); }); return l; },
+        getMaxColumns: function () { var m = 1; h.filas.forEach(function (f) { m = Math.max(m, f.length); }); return Math.max(26, m); }, insertColumnsAfter: function () {},
         appendRow: function (a) { h.filas[h.getLastRow()] = a.slice(); }, deleteRow: function (r) { h.filas.splice(r - 1, 1); },
         getRange: function (r, c, nr, nc) { nr = nr || 1; nc = nc || 1; return {
           getValues: function () { var o = []; for (var i = 0; i < nr; i++) { var f = h.filas[r - 1 + i] || [], row = []; for (var j = 0; j < nc; j++) row.push(f[c - 1 + j] === undefined ? '' : f[c - 1 + j]); o.push(row); } return o; },
@@ -48,7 +50,7 @@
     var ctx = {
       console: console, Date: Date, JSON: JSON, Math: Math, Number: Number, String: String, Object: Object, Array: Array, RegExp: RegExp, Error: Error, isFinite: isFinite, parseInt: parseInt, Intl: Intl,
       SpreadsheetApp: { getActiveSpreadsheet: function () { return ss; }, openById: function () { return ss; }, getUi: function () { return { createMenu: function () { return { addItem: function () { return this; }, addToUi: function () {} }; } }; } },
-      PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return props[k] || null; }, setProperty: function (k, v) { props[k] = v; } }; } },
+      PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return props[k] || null; }, setProperty: function (k, v) { props[k] = v; }, deleteProperty: function (k) { delete props[k]; }, getProperties: function () { return Object.assign({}, props); } }; } },
       LockService: { getScriptLock: function () { return { waitLock: function () {}, releaseLock: function () {} }; } },
       CacheService: { getScriptCache: function () { return { get: function (k) { return k in cache ? cache[k] : null; }, put: function (k, v) { cache[k] = v; }, remove: function (k) { delete cache[k]; } }; } },
       Utilities: {
@@ -80,7 +82,7 @@
     var id = (demo && demo.id) || 'general';
     if (mundos[id]) return mundos[id];
     return (mundos[id] = (async function () {
-      var codigo = await (await fetch(ROOT + 'demo/Codigo.gs?v=3')).text(), previo = null;
+      var codigo = await (await fetch(ROOT + 'demo/Codigo.gs?v=5')).text(), previo = null;
       try { previo = JSON.parse(localStorage.getItem(LS + id) || 'null'); } catch (e) {} if (previo && previo.s !== 2) previo = null;   /* demos guardadas con una versión vieja de los datos de ejemplo: se rearman */
       var m = nuevoMundo(previo && previo.v === 1 ? previo.e : null);
       var fn = new Function('ctx', 'with(ctx){' + codigo + '\n;return {doGet:doGet,doPost:doPost,run:function(s){return eval(s)}}}');
@@ -118,7 +120,7 @@
       if (Array.isArray(x.planes) && x.planes.length) {
         var ex = a.run("ADMIN['admin.planes']({}, " + JSON.stringify(USR) + ')') || [];
         x.planes.forEach(function (p, i) {
-          var c = ex[i] || {}, o = { nombre: p.nombre, descripcion: p.descripcion || '', precio: Number(p.precio) || 0, senaTipo: c.senaTipo || 'pct', senaValor: c.senaValor == null ? 30 : c.senaValor, orden: i + 1, activo: true, precios: c.precios || {} };
+          var c = ex[i] || {}, o = { nombre: p.nombre, descripcion: p.descripcion || '', precio: Number(p.precio) || 0, senaTipo: c.senaTipo || 'pct', senaValor: c.senaValor == null ? 30 : c.senaValor, orden: i + 1, activo: true, precios: c.precios || {}, ninos: Number(c.ninos) || 0, adultos: Number(c.adultos) || 0, descTotal: Number(c.descTotal) || 0 };   /* lo que incluye el combo y el descuento por pago total se conservan */
           if (c.id) o.id = c.id;
           a.run("ADMIN['admin.guardarPlan'](" + JSON.stringify(o) + ',' + JSON.stringify(USR) + ')');
         });
@@ -169,6 +171,10 @@
     var lg = a.post({ action: 'login', email: email, clave: clave }); if (!lg.ok) throw new Error('demo: ' + JSON.stringify(lg));
     var tk = lg.data.token, adm = function (acc, p) { return a.post(Object.assign({ action: acc, token: tk }, p || {})); };
     var vals = {}; ['nombre', 'whatsapp', 'direccion', 'mapsUrl', 'colorPrincipal', 'mesesAnticipacion', 'antelacionHoras', 'pagoTransferencia', 'pagoMercadoPago', 'urlReservas'].forEach(function (k) { if (d[k] !== undefined && d[k] !== '') vals[k] = d[k]; });
+    /* combos de ejemplo: cuántos niños y adultos incluyen y el descuento por pago total (solo si el combo se llama igual que uno de ejemplo; los planes propios del salón no se inventan) */
+    var norm = function (t) { return String(t || '').trim().toLowerCase(); }, ejDe = function (p) { return (base && base.planes || []).filter(function (b) { return norm(b.nombre) === norm(p.nombre); })[0] || {}; }, conCupo = false;
+    (d.planes || []).forEach(function (p) { var e = ejDe(p); ['ninos', 'adultos', 'descTotal'].forEach(function (k) { if (p[k] == null && e[k] != null) p[k] = e[k]; }); if (p.ninos > 0 || p.adultos > 0) conCupo = true; });
+    if (conCupo) ['pedirNino', 'extraPrecio'].forEach(function (k) { if (d[k] !== undefined) vals[k] = d[k]; });
     Object.keys(d).forEach(function (k) { if (/^pg[A-Z]/.test(k)) vals[k] = typeof d[k] === 'string' ? d[k].replace(/\{nombre\}|Planeta Ni[ñn]os/g, demo.nombre || 'tu salón') : d[k]; });
     if (demo.nombre) vals.nombre = demo.nombre; vals.whatsapp = demo.whatsapp || ''; if (demo.color) vals.colorPrincipal = '#' + String(demo.color).replace('#', '');
     vals.maxPendientesPorContacto = 50; vals.emailAdmin = email; vals.transferAlias = vals.transferAlias || 'tu.alias.demo'; vals.transferTitular = vals.transferTitular || (demo.nombre || 'Tu negocio');
@@ -178,7 +184,7 @@
     var planIds = [];
     (d.planes || []).forEach(function (p, i) {
       var pr = {}; Object.keys(p.precios || {}).forEach(function (k) { if (mapaT[k]) pr[mapaT[k]] = p.precios[k]; });
-      var x = adm('admin.guardarPlan', { nombre: p.nombre, descripcion: p.descripcion, precio: p.precio, senaTipo: p.senaTipo || 'pct', senaValor: p.senaValor == null ? 30 : p.senaValor, orden: i + 1, activo: true, precios: pr }); if (x && x.ok && x.data && x.data.id) planIds.push(x.data.id);
+      var x = adm('admin.guardarPlan', { nombre: p.nombre, descripcion: p.descripcion, precio: p.precio, senaTipo: p.senaTipo || 'pct', senaValor: p.senaValor == null ? 30 : p.senaValor, orden: i + 1, activo: true, precios: pr, ninos: Number(p.ninos) || 0, adultos: Number(p.adultos) || 0, descTotal: Number(p.descTotal) || 0 }); if (x && x.ok && x.data && x.data.id) planIds.push(x.data.id);
     });
     (d.contenido || []).forEach(function (c, i) { adm('admin.guardarContenido', { seccion: c.seccion, orden: i + 1, titulo: c.titulo, texto: c.texto, imagen: c.imagen, etiqueta: c.etiqueta, activo: true }); });
     /* unas reservas de ejemplo para que la agenda no se vea vacía */
