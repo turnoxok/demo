@@ -6800,8 +6800,16 @@ function SideRail({ cfg, contained }) {
 /* Barra de abajo: un solo cartel de vidrio oscuro, centrado, con los botones principales y su nombre. Abajo, donde llega el pulgar. */
 const BB_CSS = `
 html.bb-on { --bb-h: calc(78px + env(safe-area-inset-bottom, 0px)); }
-.bb { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 25; width: min(calc(100% - 20px), 480px); box-sizing: border-box; display: flex; gap: 2px; padding: 6px; border-radius: 24px; background: rgba(16,20,14,.86); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); box-shadow: 0 10px 30px rgba(0,0,0,.35); font-family: var(--bb-font, inherit); }
+.bb { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 25; width: min(calc(100% - 20px), 480px); box-sizing: border-box; display: flex; gap: 2px; padding: 6px; border-radius: 24px; background: rgba(18,14,34,.42); -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3); border: 1px solid rgba(255,255,255,.28); box-shadow: 0 10px 30px rgba(0,0,0,.22); font-family: var(--bb-font, inherit); }
 .bb--c { position: absolute; }
+.bb-hint { position: absolute; bottom: calc(100% + 2px); margin-left: -8px; display: flex; align-items: flex-end; gap: 2px; pointer-events: none; white-space: nowrap; color: var(--hc, #b1c74d); font: 800 16px/1.1 var(--bb-font, inherit); letter-spacing: .01em; text-shadow: 0 1px 2px rgba(0,0,0,.45), 0 0 10px rgba(0,0,0,.25); opacity: 0; transform: translateY(8px); transition: opacity .5s ease, transform .5s ease; }
+.bb-hint.on { opacity: 1; transform: none; }
+.bb-hint svg { width: 34px; height: 30px; flex: none; overflow: visible; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); animation: bbHint 1.6s ease-in-out infinite; }
+.bb-hint path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.bb-hint b { font: inherit; margin-bottom: 14px; }
+@keyframes bbHint { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-2px,3px); } }
+@media (max-width: 380px) { .bb-hint { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .bb-hint svg { animation: none; } }
 .bb__b { flex: 1 1 0; min-width: 0; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px 1px; border: 0; border-radius: 18px; background: transparent; color: rgba(255,255,255,.88); font: inherit; font-size: 10.5px; font-weight: 600; line-height: 1.1; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background .2s, transform .15s; }
 .bb__b svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .bb__b span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -6810,7 +6818,7 @@ html.bb-on { --bb-h: calc(78px + env(safe-area-inset-bottom, 0px)); }
 .bb__b--main { background: var(--bb-acc, #b1c74d); color: #14210a; }
 .bb__b--main:active { background: var(--bb-acc, #b1c74d); filter: brightness(.92); }
 @media (hover: hover) { .bb__b:hover { background: rgba(255,255,255,.1); } .bb__b--main:hover { background: var(--bb-acc, #b1c74d); filter: brightness(1.06); } }
-html.bb-on .s2d-foot__in { padding-bottom: calc(clamp(24px,4cqi,40px) + var(--bb-h)); }
+html.bb-on .s2d-foot__in { padding-bottom: calc(clamp(24px,4cqi,40px) + var(--bb-h) + 46px); }
 html.bb-on .backtop, html.bb-on .music, html.bb-on .music--lift { bottom: calc(var(--bb-h) + 10px); }
 html.bb-on .music, html.bb-on .backtop { left: auto !important; margin-left: 0 !important; bottom: calc(var(--bb-h) + 10px) !important; }
 html.bb-on .music { --mu-size: 44px !important; right: max(10px, calc((100% - 480px) / 2)) !important; }
@@ -6831,9 +6839,22 @@ function BottomBar({ cfg, contained }) {
     const r = document.documentElement; r.classList.add("bb-on");
     return () =&gt; r.classList.remove("bb-on");
   }, [contained]);
+  /* Al final, cuando aparece el pie: flechita + "Consultá disponibilidad" apuntando a Reservar, con el color de los botones de música y volver. */
+  const [pie, setPie] = useState(false);
+  useEffect(() =&gt; {
+    if (contained) return undefined;
+    let raf = 0;
+    const chk = () =&gt; { raf = 0; const f = document.querySelector(".s2d-foot__in"); setPie(!!f &amp;&amp; f.getBoundingClientRect().top &lt; window.innerHeight * 0.92); };
+    const on = () =&gt; { if (!raf) raf = requestAnimationFrame(chk); };
+    window.addEventListener("scroll", on, { passive: true }); window.addEventListener("resize", on); const iv = setInterval(on, 1500); on();
+    return () =&gt; { window.removeEventListener("scroll", on); window.removeEventListener("resize", on); clearInterval(iv); if (raf) cancelAnimationFrame(raf); };
+  }, [contained]);
+  const iRes = Math.max(0, items.findIndex((it) =&gt; /reserv|disponib/i.test(String(it.label || "") + " " + String(it.short || ""))));
+  const hc = (typeof MUSIC !== "undefined" &amp;&amp; MUSIC &amp;&amp; MUSIC.color) || (typeof BACKTOP !== "undefined" &amp;&amp; BACKTOP &amp;&amp; BACKTOP.color) || C.railColor || "#b1c74d";
   return (
     &lt;nav className={"bb" + (contained ? " bb--c" : "")} aria-label="Menú del sitio" style={{ "--bb-acc": C.railColor || "#b1c74d", "--bb-font": C.font }}&gt;
       &lt;style&gt;{BB_CSS}&lt;/style&gt;
+      {!contained &amp;&amp; items.length &gt; 0 &amp;&amp; &lt;div className={"bb-hint" + (pie ? " on" : "")} aria-hidden="true" style={{ left: "calc(6px + (100% - 12px) * " + ((iRes + 0.5) / items.length) + ")", "--hc": hc }}&gt;&lt;svg viewBox="0 0 34 30"&gt;&lt;path d="M31 5 C 18 3, 9 9, 9 25" /&gt;&lt;path d="M3 19 L 9 26 L 15 19" /&gt;&lt;/svg&gt;&lt;b&gt;Consultá disponibilidad&lt;/b&gt;&lt;/div&gt;}
       {items.map((it, i) =&gt; {
         const ic = railIconFor(it);
         return (
