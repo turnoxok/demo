@@ -29,6 +29,9 @@ El admin está conectado al editor 3D y al panel del cliente. Ese circuito es el
 - Si se habla de "lo de otro chat" u "otro repo", preguntar cuál.
 - Decir que no cuando algo es riesgoso.
 
+## Cómo se le habla al salón
+El salón nunca ve la palabra "demo": es "tu web" o "tu weeb", porque puede quedar así como definitiva ($149.000, dominio .com gratis el primer año). La imagen al compartir dice «Mirá tu weeb». "Demo" queda solo para el admin y para nosotros.
+
 ## Palabras con significado fijo
 - **Apagar:** no se ve, pero queda guardado.
 - **Sacar / borrar:** se elimina.
@@ -62,7 +65,6 @@ Ante un problema de lentitud o peso: pensar qué haría un especialista en 3D y 
 
 ## Estado actual y pendientes
 - Pendiente: "Cliente" en el admin hoy significa "compró"; si se pasa sin pago corren cobros y vencimientos igual. No hay estado para "le estoy haciendo un avance".
-- Pendiente: que el link corto de cada demo sea una página real con el logo y el nombre del salón en la vista previa de WhatsApp.
 - Pendiente: probar publicar una web de cliente desde el editor con el motor nuevo.
 
 ## Al terminar algo
