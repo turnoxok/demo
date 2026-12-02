@@ -129,7 +129,7 @@ function formulario(error) {
       h('label', { class: 'field' }, h('span', null, 'Adultos extra'), h('input', { name: 'adultosExtra', type: 'number', min: '0', max: '200', value: '0', inputmode: 'numeric', oninput: () => act() })))) : '',
     h('label', { class: 'field' }, h('span', null, 'Comentarios (opcional)'), h('textarea', { name: 'nota', rows: 2, maxlength: '400', placeholder: S.pub.notaEjemplo ? 'Ej: ' + S.pub.notaEjemplo : '' })),
     payBox,
-    h('div', { class: 'hp', 'aria-hidden': 'true' }, h('input', { name: 'xr_cmp', type: 'text', tabindex: '-1', autocomplete: 'off', 'data-lpignore': 'true', 'data-1p-ignore': 'true' })),
+    h('div', { class: 'hp', 'aria-hidden': 'true' }, h('input', { name: 'xr_cmp', type: 'text', tabindex: '-1', autocomplete: 'off', readonly: 'readonly', 'data-lpignore': 'true', 'data-1p-ignore': 'true' })),
     error ? h('div', { class: 'err' }, error) : '', goBtn,
     h('button', { type: 'button', class: 'btn line block', style: 'margin-top:.6rem', onclick: () => calendario() }, 'Volver'));
   pagina(3, h('button', { type: 'button', class: 'atras', onclick: () => calendario() }, h('span', { class: 'ar' }, '‹'), 'Cambiar día u horario'), h('h2', { class: 't' }, 'Tus datos'), h('div', { class: 'resumen' }, h('b', null, flarga(S.fecha)), `${s.inicio} a ${s.fin} hs` + (s.etiqueta ? ' · ' + s.etiqueta : ''), totEl), f);
@@ -137,7 +137,7 @@ function formulario(error) {
   window.scrollTo(0, 0);
 }
 async function enviar(f) {
-  const b = $('#go'), x = Object.fromEntries(new FormData(f)); b.disabled = true; b.textContent = 'Reservando…';
+  const b = $('#go'), x = Object.fromEntries(new FormData(f)); { const hp = String(x.xr_cmp || '').trim().toLowerCase(); if (hp && Object.keys(x).some((k) => k !== 'xr_cmp' && String(x[k] || '').trim().toLowerCase() === hp)) x.xr_cmp = ''; } b.disabled = true; b.textContent = 'Reservando…';
   try {
     const r = await llamar('reservar', { turnoId: S.slot.turnoId, fecha: S.fecha, nombre: x.nombre, telefono: x.telefono, email: x.email, personas: x.personas, nota: x.nota, ninoNombre: x.ninoNombre, ninoEdad: x.ninoEdad, ninosExtra: x.ninosExtra, adultosExtra: x.adultosExtra, metodo: x.metodo || 'transferencia', planId: S.plan ? S.plan.id : undefined, pagoTotal: S.plan && S.pagoTotal && Number(S.plan.descTotal) > 0 ? true : undefined, web: x.xr_cmp }, true);
     history.replaceState(null, '', '?reserva=' + r.id); resultado(r, true);
