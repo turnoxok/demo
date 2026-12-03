@@ -69,6 +69,7 @@ Ante un problema de lentitud o peso: pensar qué haría un especialista en 3D y 
 - Pendiente: probar publicar una web de cliente desde el editor con el motor nuevo.
 
 - Corregido (03/12): en la web publicada las formas con ancho/largo extra (pisos alargados) salían más chicas que en el editor. Ahora se estiran igual que en el editor. Las webs de clientes lo toman al volver a publicarlas desde el editor.
+- Corregido (03/12): en Combos, en la PC, los bloques con foto mostraban solo la parte de arriba de la foto y el texto quedaba afuera. Ahora la foto se ve centrada y entra el texto.
 
 ## Al terminar algo
 Si se decidió algo, se corrigió un error o algo quedó andando, se actualiza esta hoja en el momento y se le avisa a Ronaldo en una línea.
