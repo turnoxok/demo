@@ -3064,7 +3064,7 @@ function useObjectTransformRef(keyframes, billboard, own, data) {
     const fl = floatOffset(data, state.clock.elapsedTime);
     g.position.set(b.x + an.dx, b.y + an.dy + fl.dy, b.z);
     // Las pelotas no se estiran (su forma se define con ancho/largo/forma); el editor tampoco aplica el estirado a las pelotas.
-    const ns = String((data || {}).url || "").indexOf("balls:") === 0;
+    const ns = String((data || {}).url || "").indexOf("balls:") === 0 || (data || {}).type === "shape";   /* las formas se estiran en su propio plano (ver SceneObjectShape) */
     g.scale.set(b.s * (ns ? 1 : b.sx) * an.s * an.sx, b.s * (ns ? 1 : b.sy) * an.s * an.sy, b.s * an.s);
     if (!billboard) {
       g.rotation.order = "YXZ";
@@ -5018,7 +5018,7 @@ function SceneObjectShape({ data }) {
   useFrame(() =&gt; {
     const kf = live.current;
     const m = phys ? physRef.current : mat;
-    if (kf &amp;&amp; meshRef.current &amp;&amp; m) applyShapeUniforms(m, meshRef.current, data, kf.sh);
+    if (kf &amp;&amp; meshRef.current &amp;&amp; m) applyShapeUniforms(m, meshRef.current, data, kf.sh, kf.sx ?? 1, kf.sy ?? 1);   /* ancho/largo extra en el plano de la forma, igual que en el editor */
   });
   const mesh = (
     &lt;mesh ref={meshRef} renderOrder={10} castShadow={phys &amp;&amp; !!data.shCast} receiveShadow={phys &amp;&amp; !!data.shRecv}&gt;
