@@ -100,6 +100,7 @@ const senaDe = (p, pr) => p.senaTipo === 'pct' ? Math.round(pr * Math.min(100, M
 const extrasMonto = () => { const q = n => Math.max(0, Math.min(200, Math.round(Number((document.querySelector('[name=' + n + ']') || {}).value) || 0))); return (q('ninosExtra') + q('adultosExtra')) * (Number(S.pub.extraPrecio) || 0); };
 function formulario(error) {
   const s = S.slot, metodos = [S.pub.pagoTransferencia && ['transferencia', 'Transferencia bancaria', 'Te pasamos los datos y la reserva queda guardada para vos.'], S.pub.pagoMercadoPago && ['mercadopago', 'Mercado Pago', 'Pagás online con tarjeta o saldo.']].filter(Boolean);
+  const tp = (S.cfg.tipos || []).find(x => x.clave === tipoDe(s && s.etiqueta)) || {};   // tipo de evento del horario (ej. noche: sin datos del cumpleañero ni invitados extra)
   const planes = planesDeSlot(s).map(p => valePlan(p, s.turnoId)), tieneP = planes.length > 0, fijo = planes.some(p => p.ninos > 0 || p.adultos > 0), cur = () => tieneP ? (S.plan || null) : s;
   const incluyeEl = h('div', { class: 'incluye', hidden: true }), totEl = h('div', null), payBox = h('div', { class: 'pay' }), goBtn = h('button', { class: 'btn block', id: 'go' }, 'Confirmar reserva');
   const modoBox = h('div', { class: 'pay', hidden: true }, h('span', { class: 'muted small', style: 'font-weight:600' }, 'Cómo querés reservar'),
@@ -121,10 +122,10 @@ function formulario(error) {
     h('label', { class: 'field' }, h('span', null, 'Tu nombre'), h('input', { name: 'nombre', required: true, autocomplete: 'name', maxlength: '80' })),
     h('label', { class: 'field' }, h('span', null, 'Teléfono / WhatsApp'), h('input', { name: 'telefono', type: 'tel', required: true, autocomplete: 'tel', maxlength: '30' })),
     h('label', { class: 'field' }, h('span', null, 'Mail (para mandarte la confirmación)'), h('input', { name: 'email', type: 'email', autocomplete: 'email', maxlength: '120' })),
-    S.pub.pedirNino ? h('div', { class: 'grid2' }, h('label', { class: 'field' }, h('span', null, 'Nombre del niño/a'), h('input', { name: 'ninoNombre', required: true, maxlength: '60', autocomplete: 'off' })), h('label', { class: 'field' }, h('span', null, 'Edad que cumple'), h('input', { name: 'ninoEdad', type: 'number', required: true, min: '1', max: '18', inputmode: 'numeric' }))) : '',
+    S.pub.pedirNino && !tp.sinNino ? h('div', { class: 'grid2' }, h('label', { class: 'field' }, h('span', null, 'Nombre del niño/a'), h('input', { name: 'ninoNombre', required: true, maxlength: '60', autocomplete: 'off' })), h('label', { class: 'field' }, h('span', null, 'Edad que cumple'), h('input', { name: 'ninoEdad', type: 'number', required: true, min: '1', max: '18', inputmode: 'numeric' }))) : '',
     fijo ? incluyeEl : h('div', { class: 'grid2' }, h('label', { class: 'field' }, h('span', null, 'Cantidad de invitados'), h('input', { name: 'personas', type: 'number', min: '1', max: '500', inputmode: 'numeric' })), ''),
     fijo ? '' : incluyeEl,
-    Number(S.pub.extraPrecio) > 0 ? h('div', { class: 'extras' }, h('span', { class: 'muted small', style: 'font-weight:600' }, 'Invitados extra (opcional) · ' + money(S.pub.extraPrecio) + ' cada uno'), h('div', { class: 'grid2' },
+    Number(S.pub.extraPrecio) > 0 && !tp.sinExtras ? h('div', { class: 'extras' }, h('span', { class: 'muted small', style: 'font-weight:600' }, 'Invitados extra (opcional) · ' + money(S.pub.extraPrecio) + ' cada uno'), h('div', { class: 'grid2' },
       h('label', { class: 'field' }, h('span', null, 'Niños extra'), h('input', { name: 'ninosExtra', type: 'number', min: '0', max: '200', value: '0', inputmode: 'numeric', oninput: () => act() })),
       h('label', { class: 'field' }, h('span', null, 'Adultos extra'), h('input', { name: 'adultosExtra', type: 'number', min: '0', max: '200', value: '0', inputmode: 'numeric', oninput: () => act() })))) : '',
     h('label', { class: 'field' }, h('span', null, 'Comentarios (opcional)'), h('textarea', { name: 'nota', rows: 2, maxlength: '400', placeholder: S.pub.notaEjemplo ? 'Ej: ' + S.pub.notaEjemplo : '' })),
