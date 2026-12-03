@@ -90,7 +90,9 @@ async function fab(a,d){const body=JSON.stringify(Object.assign({action:a,token:
     try{r=await fetch(FAB.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body});j=await r.json();err=null;break}catch(e){err=e}}
   if(err)throw new TypeError('Failed to fetch');
   if(j&&j.sesion){try{localStorage.removeItem('tuweeb_admin_token')}catch(e){}throw new Error('La sesión del admin venció: entrá de nuevo desde el admin.')}if(!j||!j.ok)throw new Error((j&&j.mensaje)||'No se pudo.');return j.data}
-async function openai(body){if(!FAB.api)throw new Error('Abrí el diseñador desde el admin (botón «Diseñador»).');
+/* Si OpenAI falla de su lado (status failed), se vuelve a pedir una vez sola antes de avisar. */
+async function openai(body,vez){try{return await openai1(body)}catch(e){if(!vez&&/\(failed/.test(e.message)){espera('OpenAI tuvo un error de su lado, lo pido de nuevo…');await new Promise(z=>setTimeout(z,3000));return openai(body,1)}throw e}}
+async function openai1(body){if(!FAB.api)throw new Error('Abrí el diseñador desde el admin (botón «Diseñador»).');
   const p=await fab('adminIAPedir',{body:JSON.stringify(body)});const t0=Date.now();
   P.pend=p.id;guardar();let fallas=0;
   while(Date.now()-t0<10*60000){await new Promise(r=>setTimeout(r,3000));let v;
