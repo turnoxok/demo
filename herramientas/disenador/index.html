@@ -84,7 +84,11 @@ BLOQUES (usalos mucho): son la pieza estrella de tuweeb, se ven como juguete pre
 const FAB={api:'',token:''};
 (function(){const m=/[#&]t=([^&]+)/.exec(location.hash);if(m){try{localStorage.setItem('tuweeb_admin_token',decodeURIComponent(m[1]))}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
   try{FAB.token=localStorage.getItem('tuweeb_admin_token')||sessionStorage.getItem('tuweeb_admin_token')||''}catch(e){}})();
-async function fab(a,d){const r=await fetch(FAB.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:a,token:FAB.token},d||{}))});const j=await r.json();
+/* La fábrica (Google) a veces rechaza un pedido al instante sin responder: se reintenta solo, 4 veces con pausas crecientes, antes de avisar. */
+async function fab(a,d){const body=JSON.stringify(Object.assign({action:a,token:FAB.token},d||{}));let r,j,err;
+  for(let i=0;i<4;i++){if(i){espera('La fábrica no respondió, reintento ('+i+'/3)…');await new Promise(z=>setTimeout(z,[0,2000,5000,10000][i]))}
+    try{r=await fetch(FAB.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body});j=await r.json();err=null;break}catch(e){err=e}}
+  if(err)throw new TypeError('Failed to fetch');
   if(j&&j.sesion){try{localStorage.removeItem('tuweeb_admin_token')}catch(e){}throw new Error('La sesión del admin venció: entrá de nuevo desde el admin.')}if(!j||!j.ok)throw new Error((j&&j.mensaje)||'No se pudo.');return j.data}
 async function openai(body){if(!FAB.api)throw new Error('Abrí el diseñador desde el admin (botón «Diseñador»).');
   const p=await fab('adminIAPedir',{body:JSON.stringify(body)});const t0=Date.now();
