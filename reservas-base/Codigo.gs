@@ -29,7 +29,7 @@ var TABLAS = {
   Servicio:    ['clave', 'valor'],                                    // lo carga tuweeb (el cliente solo lo ve): precio del sitio, ediciones, dominio…
   ServicioPagos: ['id', 'fecha', 'monto', 'nota'],                    // cada pago del cliente a tuweeb (cuota o total)
   Pagos:       ['id', 'reservaId', 'fecha', 'monto', 'metodo', 'nota', 'creado', 'usuario'],
-  Movimientos: ['id', 'fecha', 'tipo', 'categoria', 'monto', 'descripcion', 'creado', 'usuario', 'ref', 'estado'],   // estado: 'pendiente' (todavía no cobrado, no suma al balance) o vacío/'confirmado'
+  Movimientos: ['id', 'fecha', 'tipo', 'categoria', 'monto', 'descripcion', 'creado', 'usuario', 'ref', 'estado', 'salonId'],   // estado: 'pendiente' (todavía no cobrado, no suma al balance) o vacío/'confirmado'
   Juego:       ['id', 'fecha', 'salonId', 'turnoId', 'estado', 'inicio', 'fin', 'cupo', 'adultosMax', 'precio', 'flyer', 'creado'],   // un horario de hs de juego que la dueña habilitó a mano sobre un turno bloqueado · cupo = mesas
   JuegoReservas: ['id', 'creada', 'actualizada', 'juegoId', 'fecha', 'salonId', 'turnoId', 'inicio', 'fin', 'nombre', 'telefono', 'email', 'adultos', 'chicos', 'total', 'pagado', 'estado', 'origen', 'metodo', 'venceEn', 'codigo',
                 'compId', 'compUrl', 'compNombre', 'compTipo', 'compFecha', 'compOrigen', 'compBorrarEn'],   // una familia = una mesa
@@ -47,7 +47,7 @@ var CFG_DEF = {
   nombre: 'Mi salón', logoUrl: '', colorPrincipal: '#8149bd', whatsapp: '', direccion: '', mapsUrl: '', moneda: 'ARS',
   mesesAnticipacion: 12, antelacionHoras: 24, maxPendientesPorContacto: 3,
   pagoTransferencia: true, pagoMercadoPago: false,
-  transferTitular: '', transferCbu: '', transferAlias: '', transferBanco: '', transferNota: '',
+  transferTitular: '', transferCbu: '', transferAlias: '', transferBanco: '', transferNota: '', transferPorSalon: '',
   holdHorasTransferencia: 24, holdMinutosOnline: 20, autoConfirmarSinSena: true,
   emailsActivos: true, emailAdmin: '', textoConfirmacion: '', urlReservas: '',
   /* datos del cumpleañero y extras en la reserva (apagado por defecto) */
@@ -181,12 +181,20 @@ function guardarConfig_(p, usuario) {
   var vals = p.valores || {}, filas = leer_('Config');
   Object.keys(vals).forEach(function (k) {
     if (!(k in CFG_DEF)) throw err_('DATO_INVALIDO', 'Opción desconocida: ' + k);
-    var f = filas.filter(function (r) { return r.clave === k; })[0], v = typeof CFG_DEF[k] === 'string' ? txt_(vals[k], 500) : vals[k];
+    var f = filas.filter(function (r) { return r.clave === k; })[0], v = typeof CFG_DEF[k] === 'string' ? txt_(vals[k], k === 'transferPorSalon' ? 3000 : 500) : vals[k];
     if (f) actualizar_('Config', f._row, { valor: v }); else agregar_('Config', { clave: k, valor: v });
   });
   CFG_MEMO = null; invalidar_(); log_(usuario, 'config', Object.keys(vals).join(','));
   if (typeof rvPanelAFicha_ === 'function') rvPanelAFicha_(vals, usuario);   // en el sistema único: lo que cambia el dueño vuelve a la ficha del admin
   return configAdmin_();
+}
+/** Datos de transferencia del salón: si ese salón tiene su propio alias o CBU, se usan esos; si no, los generales. */
+function cfgSalon_(cfg, sid) {
+  var m = {}; try { m = (JSON.parse(cfg.transferPorSalon || '{}') || {})[sid] || {}; } catch (e) { m = {}; }
+  if (!m.alias && !m.cbu) return cfg;
+  var c = {}, k; for (k in cfg) c[k] = cfg[k];
+  ['Titular', 'Cbu', 'Alias', 'Banco'].forEach(function (k) { var v = m[k.toLowerCase()]; if (v) c['transfer' + k] = String(v); });
+  return c;
 }
 function configAdmin_() { var c = config_(), o = {}; Object.keys(CFG_DEF).forEach(function (k) { o[k] = c[k]; }); return o; }
 /** La respuesta pública de configuración se guarda en caché: leer 6 pestañas de la hoja tarda ~2 s y la pide cada visita a la página de planes y a reservar.
@@ -362,7 +370,7 @@ function reservaPublica_(r, extra) {
     codigo: r.codigo || '', personas: r.personas || 0, nota: r.nota || '', ninoNombre: r.ninoNombre || '', ninoEdad: r.ninoEdad || 0, ninosExtra: r.ninosExtra || 0, adultosExtra: r.adultosExtra || 0, planMonto: r.planMonto || 0, extrasMonto: r.extrasMonto || 0 };
   o.nombre = String(r.nombre || '').split(' ')[0];   // al consultar solo se muestra el primer nombre
   if (r.estado === 'pendiente' && r.metodo === 'transferencia') {
-    o.transferencia = { titular: cfg.transferTitular, cbu: cfg.transferCbu, alias: cfg.transferAlias, banco: cfg.transferBanco, nota: cfg.transferNota, importe: r.sena - r.pagado };
+    o.transferencia = { titular: cfgSalon_(cfg, r.salonId).transferTitular, cbu: cfgSalon_(cfg, r.salonId).transferCbu, alias: cfgSalon_(cfg, r.salonId).transferAlias, banco: cfgSalon_(cfg, r.salonId).transferBanco, nota: cfg.transferNota, importe: r.sena - r.pagado };
   }
   if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
   return o;
@@ -489,7 +497,7 @@ function mailArmar_(r, evento, cfg) {
     fila('Cumpleañero/a', r.ninoNombre ? mailEsc_(r.ninoNombre) + (r.ninoEdad ? ' · cumple ' + r.ninoEdad + ' años' : '') : '') + fila('Invitados', r.personas ? String(r.personas) : '') + fila('Comentarios', mailEsc_(r.nota)) +
     fila('Total', mailPlata_(r.total)) + (r.sena > 0 && r.sena < r.total ? fila('Seña', mailPlata_(r.sena)) : '') + (r.pagado ? fila('Pagado', mailPlata_(r.pagado)) : '') + (saldo > 0 && r.pagado ? fila('Saldo', mailPlata_(saldo)) : '') +
     '</table></div></div>' +
-    (pendTransf ? '<div style="padding:12px 24px 0"><div style="border-left:4px solid ' + col + ';background:#fbfaf6;padding:12px 14px;border-radius:6px;font-size:14px;color:#1d1530;line-height:1.5">Para confirmar, transferí la seña de <b>' + mailPlata_(r.sena - r.pagado) + '</b> a <b>' + mailEsc_(cfg.transferAlias) + '</b>' + (cfg.transferTitular ? ' (' + mailEsc_(cfg.transferTitular) + ')' : '') + ' y mandanos el comprobante.</div></div>' : '') +
+    (pendTransf ? '<div style="padding:12px 24px 0"><div style="border-left:4px solid ' + col + ';background:#fbfaf6;padding:12px 14px;border-radius:6px;font-size:14px;color:#1d1530;line-height:1.5">Para confirmar, transferí la seña de <b>' + mailPlata_(r.sena - r.pagado) + '</b> a <b>' + mailEsc_(cfgSalon_(cfg, r.salonId).transferAlias) + '</b>' + (cfgSalon_(cfg, r.salonId).transferTitular ? ' (' + mailEsc_(cfgSalon_(cfg, r.salonId).transferTitular) + ')' : '') + ' y mandanos el comprobante.</div></div>' : '') +
     (cfg.textoConfirmacion ? '<p style="padding:10px 24px 0;margin:0;color:#4b4560;font-size:14px;line-height:1.5">' + mailEsc_(cfg.textoConfirmacion) + '</p>' : '') +
     '<div style="padding:18px 24px 6px;text-align:center"><div style="color:#6b6480;font-size:13px">Tu código de reserva</div><div style="font-size:30px;font-weight:bold;letter-spacing:4px;color:#1d1530;margin:4px 0 14px">' + mailEsc_(r.codigo) + '</div>' +
     (link ? '<a href="' + mailEsc_(link) + '" style="background:' + col + ';color:' + txtCol + ';padding:14px 26px;border-radius:10px;text-decoration:none;display:inline-block;font-weight:bold;font-size:16px">Ver mi reserva</a><div style="margin-top:12px;font-size:12px;color:#6b6480;word-break:break-all">O copiá este link: <a href="' + mailEsc_(link) + '" style="color:#6b6480">' + mailEsc_(link) + '</a></div>' : '') + '</div>' +
@@ -688,14 +696,19 @@ function adminPagoInterno_(id, p, u) {
 }
 function caja_(mes) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes || '')) throw err_('DATO_INVALIDO', 'Mes inválido (YYYY-MM)');
+  var reservas = leer_('Reservas'), salDe = {}, jsal = {}; reservas.forEach(function (r) { salDe[r.id] = r.salonId; }); leerOpc_('JuegoReservas').forEach(function (r) { jsal[r.id] = r.salonId; });
   var pagos = leer_('Pagos').filter(function (x) { return x.fecha.indexOf(mes) === 0; }), movs = leer_('Movimientos').filter(function (x) { return x.fecha.indexOf(mes) === 0; });
-  var porMetodo = {}, ingRes = 0, ingExtra = 0, egr = 0;
-  pagos.forEach(function (x) { ingRes += x.monto; porMetodo[x.metodo] = (porMetodo[x.metodo] || 0) + x.monto; });
-  var pendJuego = 0;
-  movs.forEach(function (x) { if (x.estado === 'pendiente') pendJuego += x.monto; else if (x.tipo === 'ingreso') ingExtra += x.monto; else egr += x.monto; });   // lo pendiente (hs de juego sin cobrar) no suma al balance
-  var porCobrar = leer_('Reservas').filter(function (r) { return r.fecha.indexOf(mes) === 0 && (r.estado === 'confirmada' || r.estado === 'pendiente') && r.saldo > 0; })
-    .reduce(function (a, r) { return a + r.saldo; }, 0);
-  return { mes: mes, ingresosReservas: ingRes, ingresosExtra: ingExtra, egresos: egr, balance: ingRes + ingExtra - egr, porCobrar: porCobrar + pendJuego, pendienteJuego: pendJuego, porMetodo: porMetodo,
+  var porMetodo = {}, ingRes = 0, ingExtra = 0, egr = 0, porSalon = {}, pendJuego = 0, porCobrar = 0;
+  var ps = function (sid) { sid = sid || ''; return porSalon[sid] || (porSalon[sid] = { reservas: 0, juego: 0, extra: 0, egresos: 0, porCobrar: 0 }); };   // la caja de cada salón ('' = general)
+  pagos.forEach(function (x) { ingRes += x.monto; porMetodo[x.metodo] = (porMetodo[x.metodo] || 0) + x.monto; x.salonId = salDe[x.reservaId] || ''; ps(x.salonId).reservas += x.monto; });
+  movs.forEach(function (x) {
+    x.salonId = x.salonId || (x.ref ? jsal[x.ref] || salDe[x.ref] || '' : ''); var z = ps(x.salonId);
+    if (x.estado === 'pendiente') { pendJuego += x.monto; z.porCobrar += x.monto; }   // lo pendiente (hs de juego sin cobrar) no suma al balance
+    else if (x.tipo === 'ingreso') { ingExtra += x.monto; if (x.categoria === 'Hs de juego') z.juego += x.monto; else z.extra += x.monto; }
+    else { egr += x.monto; z.egresos += x.monto; }
+  });
+  reservas.forEach(function (r) { if (r.fecha.indexOf(mes) === 0 && (r.estado === 'confirmada' || r.estado === 'pendiente') && r.saldo > 0) { porCobrar += r.saldo; ps(r.salonId).porCobrar += r.saldo; } });
+  return { mes: mes, ingresosReservas: ingRes, ingresosExtra: ingExtra, egresos: egr, balance: ingRes + ingExtra - egr, porCobrar: porCobrar + pendJuego, pendienteJuego: pendJuego, porMetodo: porMetodo, porSalon: porSalon,
     pagos: pagos.map(limpio_), movimientos: movs.map(limpio_) };
 }
 
@@ -920,7 +933,7 @@ var ADMIN = {
     var f = p.fecha || hoy_(); if (!fechaOk_(f)) throw err_('DATO_INVALIDO', 'Fecha inválida');
     var m = Math.abs(num_(p.monto, 'monto')); if (!m) throw err_('DATO_INVALIDO', 'Monto inválido');
     return conLock_(function () {
-      var x = { id: nuevoId_('M'), fecha: f, tipo: p.tipo, categoria: txt_(p.categoria, 60), monto: m, descripcion: txt_(p.descripcion, 200), creado: new Date(ahora_()).toISOString(), usuario: u.email };
+      var x = { id: nuevoId_('M'), fecha: f, tipo: p.tipo, categoria: txt_(p.categoria, 60), monto: m, descripcion: txt_(p.descripcion, 200), creado: new Date(ahora_()).toISOString(), usuario: u.email, salonId: txt_(p.salonId, 40) };
       agregar_('Movimientos', x); log_(u.email, 'movimiento', x.id); return x;
     });
   },
@@ -999,7 +1012,7 @@ function juegoPublica_(r) {
   var cfg = config_(), z = porId_('Salones', r.salonId), vencida = r.estado === 'pendiente' && r.venceEn && Date.parse(r.venceEn) <= ahora_();
   var o = { id: r.id, codigo: r.codigo, estado: vencida ? 'vencida' : r.estado, fecha: r.fecha, inicio: r.inicio, fin: r.fin, salon: z ? z.nombre : '', nombre: String(r.nombre || '').split(' ')[0], adultos: r.adultos, chicos: r.chicos, total: r.total, pagado: r.pagado, venceEn: r.venceEn,
     comprobante: r.compFecha ? { nombre: r.compNombre, fecha: r.compFecha, borrado: !r.compId } : null };
-  if (r.estado === 'pendiente' && !vencida) o.transferencia = { titular: cfg.transferTitular, cbu: cfg.transferCbu, alias: cfg.transferAlias, banco: cfg.transferBanco, nota: cfg.transferNota, importe: r.total - r.pagado };
+  if (r.estado === 'pendiente' && !vencida) o.transferencia = { titular: cfgSalon_(cfg, r.salonId).transferTitular, cbu: cfgSalon_(cfg, r.salonId).transferCbu, alias: cfgSalon_(cfg, r.salonId).transferAlias, banco: cfgSalon_(cfg, r.salonId).transferBanco, nota: cfg.transferNota, importe: r.total - r.pagado };
   return o;
 }
 function reservarJuego_(p) {
@@ -1046,7 +1059,7 @@ function juegoMailHtml_(r, cfg) {
     (conf ? 'Te esperamos para que los chicos jueguen.' : 'Para dejarla confirmada, pagá y subí el comprobante. <b>Tu mesa queda guardada ' + JUEGO_HOLD_MIN + ' minutos</b>: si no se paga en ese tiempo, se libera.') + '</p></div>' +
     '<div style="padding:8px 24px"><div style="background:#f7f5fb;border-radius:12px;padding:6px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">' +
     fila('Día', mailEsc_(mailFecha_(r.fecha))) + fila('Horario', mailEsc_(r.inicio + ' a ' + r.fin + ' hs')) + fila('Salón', mailEsc_(z ? z.nombre : '')) + fila('Niños', String(r.chicos)) + fila('Adultos', String(r.adultos)) + fila('Total', mailPlata_(r.total)) + (r.pagado ? fila('Pagado', mailPlata_(r.pagado)) : '') + '</table></div></div>' +
-    (!conf && falta > 0 ? '<div style="padding:12px 24px 0"><div style="border-left:4px solid ' + col + ';background:#fbfaf6;padding:12px 14px;border-radius:6px;font-size:14px;color:#1d1530;line-height:1.5">Transferí <b>' + mailPlata_(falta) + '</b> a <b>' + mailEsc_(cfg.transferAlias) + '</b>' + (cfg.transferTitular ? ' (' + mailEsc_(cfg.transferTitular) + ')' : '') + ' y subí el comprobante desde el botón de abajo, o mandalo por WhatsApp.</div></div>' : '') +
+    (!conf && falta > 0 ? '<div style="padding:12px 24px 0"><div style="border-left:4px solid ' + col + ';background:#fbfaf6;padding:12px 14px;border-radius:6px;font-size:14px;color:#1d1530;line-height:1.5">Transferí <b>' + mailPlata_(falta) + '</b> a <b>' + mailEsc_(cfgSalon_(cfg, r.salonId).transferAlias) + '</b>' + (cfgSalon_(cfg, r.salonId).transferTitular ? ' (' + mailEsc_(cfgSalon_(cfg, r.salonId).transferTitular) + ')' : '') + ' y subí el comprobante desde el botón de abajo, o mandalo por WhatsApp.</div></div>' : '') +
     '<div style="padding:18px 24px 6px;text-align:center"><div style="color:#6b6480;font-size:13px">Tu código</div><div style="font-size:30px;font-weight:bold;letter-spacing:4px;color:#1d1530;margin:4px 0 14px">' + mailEsc_(r.codigo) + '</div>' +
     (link ? '<a href="' + mailEsc_(link) + '" style="background:' + col + ';color:' + tc + ';padding:14px 26px;border-radius:10px;text-decoration:none;display:inline-block;font-weight:bold;font-size:16px">' + (conf ? 'Ver mi reserva' : 'Subir comprobante') + '</a>' : '') + '</div>' +
     '<div style="padding:18px 24px 24px;text-align:center;color:#8a8498;font-size:12px;border-top:1px solid #eee;margin-top:18px">' + mailEsc_(cfg.nombre) + (cfg.direccion ? ' · ' + mailEsc_(cfg.direccion) : '') + '</div></div></div>';
