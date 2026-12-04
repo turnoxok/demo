@@ -140,7 +140,7 @@ function formulario(error) {
 async function enviar(f) {
   const b = $('#go'), x = Object.fromEntries(new FormData(f)); { const hp = String(x.xr_cmp || '').trim().toLowerCase(); if (hp && Object.keys(x).some((k) => k !== 'xr_cmp' && String(x[k] || '').trim().toLowerCase() === hp)) x.xr_cmp = ''; } b.disabled = true; b.textContent = 'Reservando…';
   try {
-    const r = await llamar('reservar', { turnoId: S.slot.turnoId, fecha: S.fecha, nombre: x.nombre, telefono: x.telefono, email: x.email, personas: x.personas, nota: x.nota, ninoNombre: x.ninoNombre, ninoEdad: x.ninoEdad, ninosExtra: x.ninosExtra, adultosExtra: x.adultosExtra, metodo: x.metodo || 'transferencia', planId: S.plan ? S.plan.id : undefined, pagoTotal: S.plan && S.pagoTotal && Number(S.plan.descTotal) > 0 ? true : undefined, web: x.xr_cmp }, true);
+    const r = await llamar('reservar', { turnoId: S.slot.turnoId, fecha: S.fecha, nombre: x.nombre, telefono: x.telefono, email: x.email, personas: x.personas, nota: x.nota, ninoNombre: x.ninoNombre, ninoEdad: x.ninoEdad, sinNino: !x.ninoNombre && !x.ninoEdad && !!((S.cfg.tipos || []).find(t => t.clave === tipoDe(S.slot && S.slot.etiqueta)) || {}).sinNino, ninosExtra: x.ninosExtra, adultosExtra: x.adultosExtra, metodo: x.metodo || 'transferencia', planId: S.plan ? S.plan.id : undefined, pagoTotal: S.plan && S.pagoTotal && Number(S.plan.descTotal) > 0 ? true : undefined, web: x.xr_cmp }, true);
     history.replaceState(null, '', '?reserva=' + r.id); resultado(r, true);
   } catch (e) {
     if (e.codigo === 'PLAN_INVALIDO') { S.plan = null; S.pub = await llamar('config').catch(() => S.pub); return formulario(e.message); }

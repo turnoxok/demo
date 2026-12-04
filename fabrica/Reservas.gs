@@ -388,7 +388,7 @@ function reservar_(p) {
   if (!fechaOk_(p.fecha)) throw err_('DATO_INVALIDO', 'Fecha inválida');
   var personas = Math.max(0, Math.min(1000, Math.round(Number(p.personas) || 0)));
   var ninoNombre = txt_(p.ninoNombre, 60), ninoEdad = Math.round(Number(p.ninoEdad) || 0), nExtra = 0, aExtra = 0;
-  if (cfg.pedirNino) {   // este salón pide nombre y edad del cumpleañero/a
+  if (cfg.pedirNino && !p.sinNino) {   // este salón pide nombre y edad del cumpleañero/a (no en eventos sin cumpleañero: noche, bautismo)
     if (ninoNombre.length < 2) throw err_('DATO_INVALIDO', 'Falta el nombre del cumpleañero o cumpleañera');
     if (ninoEdad < 1 || ninoEdad > 18) throw err_('DATO_INVALIDO', 'Falta la edad que cumple (entre 1 y 18)');
   } else { ninoNombre = ''; ninoEdad = 0; }
