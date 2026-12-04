@@ -88,6 +88,51 @@
     for (y = H - 2; y >= 0; y--) for (x = W - 2; x >= 1; x--) { i = y * W + x; d[i] = Math.min(d[i], d[i + 1] + 1, d[i + W] + 1, d[i + W + 1] + 1.414, d[i + W - 1] + 1.414); }
     return d;
   }
+  /* Contorno de un campo (0..1) en el nivel "iso" con marching squares, unido en lazos y pasado a curvas Bézier (Catmull-Rom).
+     paso: cada cuántos puntos del borde se toma uno para la curva (más = más suave). Devuelve <path> con fill negro (se recolorea después). */
+  function contornoCurvo(f, W, H, iso, paso) {
+    var segs = [], x, y;
+    function pt(k) { return k; }
+    function interp(x0, y0, v0, x1, y1, v1) { var t = (iso - v0) / ((v1 - v0) || 1e-9); t = Math.max(0, Math.min(1, t)); return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]; }
+    for (y = 0; y < H - 1; y++) for (x = 0; x < W - 1; x++) {
+      var a = f[y * W + x], b = f[y * W + x + 1], c = f[(y + 1) * W + x + 1], d = f[(y + 1) * W + x];
+      var idx = (a >= iso ? 8 : 0) | (b >= iso ? 4 : 0) | (c >= iso ? 2 : 0) | (d >= iso ? 1 : 0);
+      if (idx === 0 || idx === 15) continue;
+      var T = ['h' + x + ',' + y, function () { return interp(x, y, a, x + 1, y, b); }], R = ['v' + (x + 1) + ',' + y, function () { return interp(x + 1, y, b, x + 1, y + 1, c); }],
+          B = ['h' + x + ',' + (y + 1), function () { return interp(x, y + 1, d, x + 1, y + 1, c); }], L = ['v' + x + ',' + y, function () { return interp(x, y, a, x, y + 1, d); }];
+      var centro = (a + b + c + d) / 4 >= iso, pares;
+      switch (idx) {
+        case 1: case 14: pares = [[L, B]]; break; case 2: case 13: pares = [[B, R]]; break; case 3: case 12: pares = [[L, R]]; break;
+        case 4: case 11: pares = [[T, R]]; break; case 6: case 9: pares = [[T, B]]; break; case 7: case 8: pares = [[L, T]]; break;
+        case 5: pares = centro ? [[L, T], [B, R]] : [[L, B], [T, R]]; break; case 10: pares = centro ? [[T, R], [L, B]] : [[L, T], [B, R]]; break;
+      }
+      pares.forEach(function (pr) { segs.push([pr[0][0], pr[0][1](), pr[1][0], pr[1][1]()]); });
+    }
+    var porClave = {}; segs.forEach(function (sg, k) { (porClave[sg[0]] = porClave[sg[0]] || []).push(k); (porClave[sg[2]] = porClave[sg[2]] || []).push(k); });
+    var usado = new Uint8Array(segs.length), out = '';
+    for (var s0 = 0; s0 < segs.length; s0++) {
+      if (usado[s0]) continue; usado[s0] = 1;
+      var lazo = [segs[s0][1]], clave = segs[s0][2], inicio = segs[s0][0], punto = segs[s0][3];
+      for (var guard = 0; guard < 1e6; guard++) {
+        lazo.push(punto); if (clave === inicio) break;
+        var sig = (porClave[clave] || []).filter(function (k) { return !usado[k]; })[0]; if (sig === undefined) break; usado[sig] = 1;
+        var sg = segs[sig]; if (sg[0] === clave) { clave = sg[2]; punto = sg[3]; } else { clave = sg[0]; punto = sg[1]; }
+      }
+      if (lazo.length < 8) continue;
+      var area = 0; for (var q = 0; q < lazo.length; q++) { var p1 = lazo[q], p2 = lazo[(q + 1) % lazo.length]; area += p1[0] * p2[1] - p2[0] * p1[1]; }
+      if (Math.abs(area) / 2 < 40) continue;
+      /* suavizado leve (promedio móvil circular) y muestreo */
+      var m = lazo.length, sm = []; for (q = 0; q < m; q++) { var sx = 0, sy = 0, cnt = 0; for (var o = -2; o <= 2; o++) { var pp = lazo[(q + o + m) % m]; sx += pp[0]; sy += pp[1]; cnt++; } sm.push([sx / cnt, sy / cnt]); }
+      var pts = []; for (q = 0; q < m; q += paso) pts.push(sm[q]); if (pts.length < 4) pts = sm;
+      var N = pts.length, r1 = function (v) { return Math.round(v * 10) / 10; }, dstr = 'M ' + r1(pts[0][0]) + ' ' + r1(pts[0][1]);
+      for (q = 0; q < N; q++) {
+        var P0 = pts[(q - 1 + N) % N], P1 = pts[q], P2 = pts[(q + 1) % N], P3 = pts[(q + 2) % N];
+        dstr += ' C ' + r1(P1[0] + (P2[0] - P0[0]) / 6) + ' ' + r1(P1[1] + (P2[1] - P0[1]) / 6) + ' ' + r1(P2[0] - (P3[0] - P1[0]) / 6) + ' ' + r1(P2[1] - (P3[1] - P1[1]) / 6) + ' ' + r1(P2[0]) + ' ' + r1(P2[1]);
+      }
+      out += dstr + ' Z ';
+    }
+    return out ? '<path fill="rgb(0,0,0)" fill-rule="evenodd" d="' + out.trim() + '"/>' : '';
+  }
   function silueta(mascara, grosor) {
     var fw = mascara.w, fh = mascara.h, bx0 = fw, by0 = fh, bx1 = -1, by1 = -1, x, y, i;
     for (y = 0; y < fh; y++) for (x = 0; x < fw; x++) if (mascara.lab[y * fw + x] >= 0) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
@@ -114,10 +159,9 @@
     function cajaV(src, dst) { for (var xx = 0; xx < W; xx++) { var acc = 0, q; for (q = -br; q <= br; q++) acc += src[Math.min(H - 1, Math.max(0, q)) * W + xx]; for (var yy = 0; yy < H; yy++) { dst[yy * W + xx] = acc / (2 * br + 1); acc += src[Math.min(H - 1, yy + br + 1) * W + xx] - src[Math.max(0, yy - br) * W + xx]; } } }
     for (pasada = 0; pasada < 3; pasada++) { cajaH(fl, tmp); cajaV(tmp, fl); }
     for (i = 0; i < n; i++) sol[i] = fl[i] >= .5 ? 1 : 0;
-    var rgba = new Uint8ClampedArray(n * 4);
-    for (i = 0; i < n; i++) { var v = sol[i] ? 0 : 255; rgba[i * 4] = v; rgba[i * 4 + 1] = v; rgba[i * 4 + 2] = v; rgba[i * 4 + 3] = 255; }
-    var svg = IT.imagedataToSVG({ width: W, height: H, data: rgba }, { pal: [{ r: 0, g: 0, b: 0, a: 255 }, { r: 255, g: 255, b: 255, a: 255 }], colorsampling: 0, numberofcolors: 2, layering: 0, strokewidth: 0, linefilter: true, scale: 1, roundcoords: 1, viewbox: true, desc: false, blurradius: 0, pathomit: 20, ltres: 2.4, qtres: 2.4 });
-    var paths = (svg.match(/<path[^>]*fill="rgb\(0,0,0\)"[^>]*\/>/g) || []).join('').replace(/ stroke="[^"]*"/g, '').replace(/ stroke-width="[^"]*"/g, '').replace(/ opacity="[^"]*"/g, '');
+    /* contorno suave: se sigue el borde con precisión de medio píxel (sobre la versión desenfocada) y se dibuja con curvas,
+       no con tramos rectos, así respeta las letras y formas redondeadas del logo */
+    var paths = contornoCurvo(fl, W, H, .5, Math.max(3, Math.round(rho * .6)));
     return { paths: paths, W: W, H: H, r: r, ox: bx0, oy: by0 };
   }
   /* arma el SVG para el 3D: silueta (del color elegido) detrás + el logo adelante, todo en el mismo sistema de coordenadas */
