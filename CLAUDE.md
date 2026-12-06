@@ -70,6 +70,9 @@ Ante un problema de lentitud o peso: pensar qué haría un especialista en 3D y 
 
 - Corregido (03/12): en la web publicada las formas con ancho/largo extra (pisos alargados) salían más chicas que en el editor. Ahora se estiran igual que en el editor. Las webs de clientes lo toman al volver a publicarlas desde el editor.
 - Corregido (03/12): en Combos, en la PC, los bloques con foto mostraban solo la parte de arriba de la foto y el texto quedaba afuera. Ahora la foto se ve centrada y entra el texto.
+- 06/12: el color principal y el nombre que el cliente cambia en su panel (Ajustes) pasan a la ficha y se ven en la web; si el dispositivo tenía guardada la marca vieja, la página se vuelve a abrir sola una vez con la nueva (no en el editor ni el admin). La escena 3D de un cliente no se repinta.
+- 06/12: oro, cromo, plata y los demás materiales con color propio, y los objetos con color fijo, nunca se recolorean con la marca.
+- 06/12: los clientes nuevos traen `.github/workflows/armar-web.yml`: después de cada «Publicar en su web», GitHub arma la web sola (app.js y piezas bk-* de ese cliente). Ver `herramientas/README.md`. Los clientes viejos no lo tienen.
 
 ## Al terminar algo
 Si se decidió algo, se corrigió un error o algo quedó andando, se actualiza esta hoja en el momento y se le avisa a Ronaldo en una línea.

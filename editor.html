@@ -4420,11 +4420,11 @@ function buildSvgExtrude(text, depthK, bevK, segK, lite, rev, arc) {
   return { parts, aspect: W / H };
 }
 function makeSvgMat(data, base, lite) {
-  const pr = SVG_MATS[data.mat] || SVG_MATS.plastic;
-  const baseCol = (window.TEMA &amp;&amp; !(data.colorFijo &amp;&amp; data.matColor) ? TEMA.colorear(new THREE.Color(data.matColor || pr.color || base), data.url) : new THREE.Color(data.matColor || pr.color || base));
+  const pr = SVG_MATS[data.mat] || SVG_MATS.plastic;   /* materiales con color propio (oro, cromo, plata…) y objetos con color fijo nunca pasan por TEMA.colorear */
+  const baseCol = (window.TEMA &amp;&amp; !(data.colorFijo || (pr.color &amp;&amp; !data.matColor)) ? TEMA.colorear(new THREE.Color(data.matColor || pr.color || base), data.url) : new THREE.Color(data.matColor || pr.color || base));
   const rough = data.matRough != null ? data.matRough : pr.rough;
   if (lite) {   /* liviano: sin transmisión (obliga a dibujar la escena dos veces), sin capas extra de brillo */
-    const bc = pr.tex ? (pr.useBase ? new THREE.Color("#ffffff") : (data.matColor ? new THREE.Color(data.matColor) : new THREE.Color("#ffffff"))) : (window.TEMA &amp;&amp; !(data.colorFijo &amp;&amp; data.matColor) ? TEMA.colorear(new THREE.Color(data.matColor || pr.color || base), data.url) : new THREE.Color(data.matColor || pr.color || base));
+    const bc = pr.tex ? (pr.useBase ? new THREE.Color("#ffffff") : (data.matColor ? new THREE.Color(data.matColor) : new THREE.Color("#ffffff"))) : (window.TEMA &amp;&amp; !(data.colorFijo || (pr.color &amp;&amp; !data.matColor)) ? TEMA.colorear(new THREE.Color(data.matColor || pr.color || base), data.url) : new THREE.Color(data.matColor || pr.color || base));
     const oo = { roughness: pr.glass ? Math.min(rough, 0.35) : rough, metalness: pr.metal, color: bc };
     if (pr.glass) { oo.transparent = true; oo.opacity = pr.frost ? 0.62 : 0.4; }
     if (pr.alpha) { oo.transparent = true; oo.opacity = pr.alpha; oo.depthWrite = false; oo.side = THREE.DoubleSide; }

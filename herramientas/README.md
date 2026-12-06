@@ -21,3 +21,7 @@ Sirven para sacar del editor un sitio que abre rápido. Se usan desde el sandbox
 Cada vez que cambia el editor o los modelos, repetir 3 y 4: las piezas armadas se regeneran solas.
 El logo de la plantilla queda en su propio paquete (`bk-*-logo`, lo hace `separar_logo.py` solo): en las demos se reemplaza por el del salón y no se baja.
 Si algún `bk-*` falta o no coincide, el sitio arma las piezas como siempre (más lento, pero anda).
+
+## En la web de cada cliente (sola)
+Los clientes nuevos (Pasar a cliente) traen `.github/workflows/armar-web.yml`: cada vez que el editor publica un `index.html` sin armar, GitHub corre estos mismos pasos (con Chrome sin pantalla) y sube `index.html`, `app.js`, `lenis.min.js` y `bk-*` de ese cliente. Tarda unos minutos. No corre en demo ni en pruebas.
+Para probar acá con el Chrome del sandbox: `CHROME_PATH=/usr/bin/google-chrome node empaquetar.mjs ...`.

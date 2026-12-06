@@ -130,6 +130,7 @@ function fichaAplicar_(id, v, quien, sinEspejo) {
     if (v.mapsUrl !== undefined) { var m = String(v.mapsUrl || '').trim(); m = /^https:\/\/[^\s<>"]{8,400}$/.test(m) ? m : ''; if (d.datos.mapsUrl !== m) { cambios.push('mapsUrl'); kv.mapsUrl = 1; } d.datos.mapsUrl = m; }
     if (v.whatsapp !== undefined) { var w = String(v.whatsapp || '').replace(/\D/g, '').slice(0, 15); if (d.whatsapp !== w) { cambios.push('whatsapp'); kv.whatsapp = 1; } d.whatsapp = w; d.datos.whatsapp = w; }
     if (v.planes !== undefined) { d.datos.planes = fichaPlanes_(v.planes, d.datos.planes); cambios.push('planes'); kv.planes = 1; }
+    if (v.color !== undefined) { var cn = hex_(v.color); if (cn && d.color !== cn) { cambios.push('color'); kv.color = 1; d.color = cn; } }   /* color principal: el del panel (Ajustes) o el del admin */
     if (lg && d.logo !== lg) { d.logo = lg; cambios.push('logo'); kv.logo = 1; var l3n = v.logo3d ? logoValido_(v.logo3d) : ''; if (l3n) d.logo3d = l3n; else delete d.logo3d; /* la silueta siempre es la del logo nuevo: nunca queda la del anterior */ }
     if (!cambios.length) return { ok: true, data: { fichaV: d.fichaV || '', sinCambios: true } };
     d.fichaV = new Date().toISOString();
@@ -152,6 +153,7 @@ function rvFichaASheet_(id, d, kv) {
     if (kv.mapsUrl) vals.mapsUrl = x.mapsUrl || '';
     if (kv.whatsapp) vals.whatsapp = d.whatsapp || '';
     if (kv.nombre) vals.nombre = d.nombre;
+    if (kv.color && d.color) vals.colorPrincipal = '#' + d.color;
     if (Object.keys(vals).length) guardarConfig_({ valores: vals }, 'sistema');
     if (kv.planes) rvPlanesDesdeFicha_(x.planes || []);
   } catch (e) { } finally { RV_ESPEJO = false; }
@@ -175,6 +177,7 @@ function rvPanelAFicha_(vals, usuario) {
   try {
     var id = RV_CTX.id, v = {};
     ['direccion', 'mapsUrl', 'whatsapp', 'nombre'].forEach(function (k) { if (vals[k] !== undefined) v[k] = vals[k]; });
+    if (vals.colorPrincipal !== undefined && hex_(vals.colorPrincipal)) v.color = vals.colorPrincipal;   /* el color del panel también es el de la web */
     if (!Object.keys(v).length) return;
     fichaAplicar_(id, v, 'panel', true);
     if (v.whatsapp !== undefined) crmTelPorDemo_(id, v.whatsapp);

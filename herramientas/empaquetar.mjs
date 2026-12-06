@@ -22,6 +22,8 @@ fs.copyFileSync(path.join(process.cwd(), 'node_modules/lenis/dist/lenis.min.js')
 // 2) index
 h = h.slice(0, a) + h.slice(b + '</script>'.length);
 h = h.replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, '');
+// el código ya va en app.js: las precargas de esm.sh sobran (bajaban todo dos veces)
+h = h.replace(/<link rel="(modulepreload|preconnect)"[^>]*esm\.sh[^>]*>\s*/g, '');
 h = h.replace(/<script[^>]*src="[^"]*lenis[^"]*"[^>]*><\/script>/, '<script src="./lenis.min.js"></script>');
 const preload = MODELOS_PESADOS.map(f => `<link rel="preload" as="fetch" crossorigin="anonymous" href="./assets/models/${f}">`).join('\n');
 const pre = `<!-- Modelos pesados: se empiezan a bajar desde el primer instante, en paralelo con el código -->
