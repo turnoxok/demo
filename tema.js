@@ -138,6 +138,7 @@ T.avisoSinConfig=function(tipo){var t=document.getElementById('tw-aviso');if(t)t
 document.addEventListener('click',function(e){if(!T.demoId||T.cliente||/\/panel\//.test(location.pathname))return;var a=e.target.closest&&e.target.closest('a[href*="wa.me"],a[href*="api.whatsapp.com"],a[href*="web.whatsapp.com"]');if(!a||a.closest('#tw-aviso'))return;e.preventDefault();e.stopImmediatePropagation();T.avisoSinConfig('#sin-config-wa')},true);
 document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="#sin-config"]');if(!a)return;e.preventDefault();e.stopImmediatePropagation();T.avisoSinConfig(a.getAttribute('href'))},true);
 T.aplicarDatos=function(P){var D=T.datosDemo();if(!D||!P)return;
+  if(T.logo&&!T.sinRecolor&&P.menu&&P.menu.logoUrl)P.menu.logoUrl=T.logo;/* el logo flotante es siempre el de la ficha (el mismo de la carga, el pie y el 3D) */
   if(P.menu&&P.menu.items)P.menu.items.forEach(function(it){if(it&&/maps/.test(it.href||'')&&(D.maps||D.dir)){it.href='./mapa.html';it.newTab=false;it.ask='¿Ver cómo llegar?'}});
   var nom=D.nombre,wlink=(T.cliente&&D.wa)?'https://wa.me/'+D.wa+'?text='+encodeURIComponent('¡Hola! Quiero consultar por una reserva en '+nom+'.'):'';/* demo: el botón de WhatsApp nunca funciona; en la web de un cliente usa el WhatsApp que cargó en su panel */
   (P.sections||[]).forEach(function(s){if(s&&s.type==='footer'){
