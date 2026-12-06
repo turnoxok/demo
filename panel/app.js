@@ -654,11 +654,18 @@ function logoPng(archivo) {
     im.src = url;
   });
 }
+/* logo nuevo: se arma también su silueta (la del 3D y la pantalla de carga) con la misma herramienta que crea las demos; mantiene el color de silueta que ya tenía */
+function logoCompleto(png) {
+  const correr = () => { const sc = (window.TEMA && TEMA.silColor) || '', m = /rgb\((\d+),\s*(\d+),\s*(\d+)/.exec(sc), hx = m ? '#' + [m[1], m[2], m[3]].map((v) => ('0' + (+v).toString(16)).slice(-2)).join('') : (/^#[0-9a-f]{6}$/i.test(sc) ? sc : ''); return window.Vectorizar.logoCompleto(png, hx); };
+  if (window.Vectorizar && window.Vectorizar.logoCompleto) return correr();
+  const js = (u) => new Promise((ok, mal) => { const sc = document.createElement('script'); sc.src = u; sc.onload = ok; sc.onerror = () => mal(new Error('sin herramienta')); document.head.appendChild(sc); });
+  return js('https://demo.tuweeb.com/crear/imagetracer.js?v=1').then(() => js('https://demo.tuweeb.com/crear/vectorizar.js?v=13')).then(correr);
+}
 function logoSubir() {
   const vista = h('img', { src: (window.TEMA && TEMA.logo) || (S.pub && S.pub.logoUrl) || '', alt: 'Tu logo', style: 'max-height:56px;max-width:140px;object-fit:contain;background:rgba(255,255,255,.08);border-radius:8px;padding:6px' });
   const arch = h('input', { type: 'file', accept: 'image/*', style: 'display:none' }), btn = h('button', { type: 'button', class: 'btn soft sm' }, 'Cambiar logo');
   btn.onclick = () => arch.click();
-  arch.onchange = () => { const f = arch.files[0]; if (!f) return; accion(btn, async () => { const png = await logoPng(f); await api('admin.guardarLogo', { logo: png }); vista.src = png; if (window.TEMA) TEMA.logo = png; marca && marca(); toast('Logo cambiado: ya se ve en tu web y en las reservas', 'ok'); }); };
+  arch.onchange = () => { const f = arch.files[0]; if (!f) return; accion(btn, async () => { let png = await logoPng(f), l3 = ''; try { const r = await logoCompleto(png); png = r.logo; l3 = r.logo3d; } catch (e) { } await api('admin.guardarLogo', { logo: png, logo3d: l3 }); vista.src = png; if (window.TEMA) { TEMA.logo = png; if (l3) TEMA.logo3dRaw = l3; } marca && marca(); toast('Logo cambiado: ya se ve en tu web y en las reservas', 'ok'); }); };
   return h('div', { class: 'field' }, h('span', null, 'Logo'), h('div', { class: 'row', style: 'gap:.8rem;align-items:center' }, vista, btn, arch));
 }
 async function vAjustes(main) {

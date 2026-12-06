@@ -265,6 +265,34 @@
     if (mq && mq[1] >= .25 && mq[2] > .12 && mq[2] < .88) { if (c.color !== marca) { c.color2 = c.color2 && c.color2 !== c.color ? c.color2 : c.color; var q2 = hsl(parseInt(c.color2.substr(0, 2), 16), parseInt(c.color2.substr(2, 2), 16), parseInt(c.color2.substr(4, 2), 16)); if (q2[1] < .2 || q2[2] > .9 || q2[2] < .1) c.color2 = ''; } c.color = marca; if (c.paleta.indexOf(marca) < 0) c.paleta.unshift(marca); }
     return { svg: svg, color: c.color, color2: c.color2, paleta: c.paleta, fondoQuitado: fondo, placaQuitada: plHex, letrasConColorDeMarca: invertido, mascara: { w: id.width, h: id.height, lab: q.lab }, clarosSolos: !!(claros0), ancho: id.width, alto: id.height, formas: (svg.match(/<path/g) || []).length };
   }
-  var API = { procesar: procesar, quitarFondo: quitarFondo, colores: colores, _cuantizar: cuantizar, silueta: silueta, armar3d: armar3d, silSvg: silSvg, matte: matte };
+
+  /* Logo nuevo cargado en el panel o en el admin: arma lo mismo que el paso "crear" (logo plano sin fondo + su silueta para el 3D y la carga),
+     así nunca queda la silueta del logo anterior. silC: color de la silueta (si no viene, blanco). Devuelve una promesa {logo, logo3d}. */
+  function logoCompleto(src, silC) {
+    return new Promise(function (ok, no) {
+      var img = new Image(); img.crossOrigin = 'anonymous';
+      img.onerror = function () { no(new Error('No pude abrir el logo.')); };
+      img.onload = function () {
+        try {
+          var w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height, k = 520 / Math.max(w0, h0), cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(w0 * k)); cv.height = Math.max(1, Math.round(h0 * k));
+          var cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, cv.width, cv.height);
+          var d = cx.getImageData(0, 0, cv.width, cv.height), orig = { width: d.width, height: d.height, data: new Uint8ClampedArray(d.data) };
+          var r = procesar(d, {}); r.imagen = orig;
+          try { var mt = matte(orig, { placa: r.placaQuitada || '' }); if (mt) { r.mascara = { w: mt.w, h: mt.h, lab: mt.lab }; r.imagen = { width: mt.w, height: mt.h, data: mt.data }; r.matte = true; } } catch (e) { }
+          var si = silueta(r.mascara, 'medio'), im = r.imagen, w = im.width, h = im.height, lab = r.mascara.lab, i, x, y;
+          var c0 = document.createElement('canvas'); c0.width = si.W; c0.height = si.H; var x0 = c0.getContext('2d'), out = x0.createImageData(si.W, si.H);
+          for (y = 0; y < h; y++) for (x = 0; x < w; x++) { i = y * w + x; var on = r.matte ? im.data[i * 4 + 3] > 0 : lab[i] >= 0; if (!on) continue; var px = x - si.ox + si.r, py = y - si.oy + si.r; if (px < 0 || py < 0 || px >= si.W || py >= si.H) continue; var o = (py * si.W + px) * 4; out.data[o] = im.data[i * 4]; out.data[o + 1] = im.data[i * 4 + 1]; out.data[o + 2] = im.data[i * 4 + 2]; out.data[o + 3] = r.matte ? im.data[i * 4 + 3] : 255; }
+          x0.putImageData(out, 0, 0);
+          var u = '', tam = Math.min(700, Math.max(si.W, si.H));
+          while (tam >= 120) { var kk = tam / Math.max(si.W, si.H), c = document.createElement('canvas'); c.width = Math.round(si.W * kk); c.height = Math.round(si.H * kk); var c2 = c.getContext('2d'); c2.imageSmoothingQuality = 'high'; c2.drawImage(c0, 0, 0, c.width, c.height); u = c.toDataURL('image/png'); if (u.length < 420000) break; tam -= 100; }
+          var hex = /^#?[0-9a-f]{6}$/i.test(silC || '') ? silC : '#ffffff';
+          ok({ logo: u, logo3d: 'data:image/svg+xml;utf8,' + encodeURIComponent(silSvg(si, hex)) });
+        } catch (e) { no(e); }
+      };
+      img.src = src;
+    });
+  }
+  var API = { procesar: procesar, quitarFondo: quitarFondo, colores: colores, _cuantizar: cuantizar, silueta: silueta, armar3d: armar3d, silSvg: silSvg, matte: matte, logoCompleto: logoCompleto };
   if (typeof module !== 'undefined') module.exports = API; else root.Vectorizar = API;
 })(typeof window !== 'undefined' ? window : globalThis);

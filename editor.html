@@ -3723,7 +3723,7 @@ function relativeMatrix(obj, root) {
   return m;
 }
 /* Color del objeto: matiz / saturación / luminosidad / tinte (se mezcla con el color original del material; con texturas el tinte multiplica la textura). */
-function gradeOf(o) { return { hue: (o &amp;&amp; o.hue) || 0, sat: o &amp;&amp; o.sat != null ? o.sat : 1, light: o &amp;&amp; o.light != null ? o.light : 1, tint: (window.TEMA &amp;&amp; TEMA.hexEscena &amp;&amp; o &amp;&amp; o.tint) ? TEMA.hexEscena(o.tint) : ((o &amp;&amp; o.tint) || "#ffffff"), tintAmt: (o &amp;&amp; o.tintAmt) || 0 }; }
+function gradeOf(o) { return { hue: (o &amp;&amp; o.hue) || 0, sat: o &amp;&amp; o.sat != null ? o.sat : 1, light: o &amp;&amp; o.light != null ? o.light : 1, tint: (window.TEMA &amp;&amp; TEMA.hexEscena &amp;&amp; o &amp;&amp; o.tint &amp;&amp; !o.colorFijo) ? TEMA.hexEscena(o.tint) : ((o &amp;&amp; o.tint) || "#ffffff"), tintAmt: (o &amp;&amp; o.tintAmt) || 0 }; }
 function gradeColor(base, g) {
   const c = window.TEMA ? TEMA.colorear(base.clone()) : base.clone();
   if (!g || (!g.hue &amp;&amp; g.sat === 1 &amp;&amp; g.light === 1 &amp;&amp; !g.tintAmt)) return c;
@@ -4421,10 +4421,10 @@ function buildSvgExtrude(text, depthK, bevK, segK, lite, rev, arc) {
 }
 function makeSvgMat(data, base, lite) {
   const pr = SVG_MATS[data.mat] || SVG_MATS.plastic;
-  const baseCol = (window.TEMA ? TEMA.colorear(new THREE.Color(data.matColor || pr.color || base), data.url) : new THREE.Color(data.matColor || pr.color || base));
+  const baseCol = (window.TEMA &amp;&amp; !(data.colorFijo &amp;&amp; data.matColor) ? TEMA.colorear(new THREE.Color(data.matColor || pr.color || base), data.url) : new THREE.Color(data.matColor || pr.color || base));
   const rough = data.matRough != null ? data.matRough : pr.rough;
   if (lite) {   /* liviano: sin transmisión (obliga a dibujar la escena dos veces), sin capas extra de brillo */
-    const bc = pr.tex ? (pr.useBase ? new THREE.Color("#ffffff") : (data.matColor ? new THREE.Color(data.matColor) : new THREE.Color("#ffffff"))) : (window.TEMA ? TEMA.colorear(new THREE.Color(data.matColor || pr.color || base), data.url) : new THREE.Color(data.matColor || pr.color || base));
+    const bc = pr.tex ? (pr.useBase ? new THREE.Color("#ffffff") : (data.matColor ? new THREE.Color(data.matColor) : new THREE.Color("#ffffff"))) : (window.TEMA &amp;&amp; !(data.colorFijo &amp;&amp; data.matColor) ? TEMA.colorear(new THREE.Color(data.matColor || pr.color || base), data.url) : new THREE.Color(data.matColor || pr.color || base));
     const oo = { roughness: pr.glass ? Math.min(rough, 0.35) : rough, metalness: pr.metal, color: bc };
     if (pr.glass) { oo.transparent = true; oo.opacity = pr.frost ? 0.62 : 0.4; }
     if (pr.alpha) { oo.transparent = true; oo.opacity = pr.alpha; oo.depthWrite = false; oo.side = THREE.DoubleSide; }
@@ -4668,7 +4668,7 @@ function BallsBody({ data, fade, hasFade, shadows }) {
     const m = mref.current;
     if (!m) return;
     const dm = new THREE.Object3D();
-    list.forEach((b, i) =&gt; { dm.position.set(b.x, b.y, b.z); dm.updateMatrix(); m.setMatrixAt(i, dm.matrix); m.setColorAt(i, window.TEMA ? TEMA.colorear(b.c.clone ? b.c.clone() : b.c) : b.c); });
+    list.forEach((b, i) =&gt; { dm.position.set(b.x, b.y, b.z); dm.updateMatrix(); m.setMatrixAt(i, dm.matrix); m.setColorAt(i, window.TEMA &amp;&amp; !data.colorFijo ? TEMA.colorear(b.c.clone ? b.c.clone() : b.c) : b.c); });
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
     m.computeBoundingSphere();
@@ -8188,7 +8188,7 @@ function App() {
 
 </textarea>
 
-<script src="./tema.js?v=55"></script>
+<script src="./tema.js?v=57"></script>
 <script type="importmap">
 {
   "imports": {
@@ -10830,7 +10830,7 @@ ${kfLines}
     seg: ${fmtNum(o.seg || 0)},
 ${o.url && o.url.indexOf("balls:") === 0 ? `    ballW: ${fmtNum(o.ballW ?? 4)}, ballD: ${fmtNum(o.ballD ?? 2)}, ballL: ${fmtNum(o.ballL ?? 3)}, ballR: ${fmtNum(o.ballR ?? 0.16)}, ballJit: ${fmtNum(o.ballJit ?? 0.5)}, ballDark: ${fmtNum(o.ballDark ?? 0.35)}, ballSeed: ${fmtNum(o.ballSeed ?? 1)}, ballRough: ${fmtNum(o.ballRough ?? 0.3)}, ballCols: ${JSON.stringify(o.ballCols || ["#8149bd", "#fc9835", "#78c944"])}, ballShape: ${JSON.stringify(o.ballShape || "rect")},\n` : ""}    rev: ${o.rev ? "true" : "false"},
     revArc: ${fmtNum(o.revArc || 0)},
-${o.curva ? `    curva: ${fmtNum(o.curva)},\n    curvaEje: ${JSON.stringify(o.curvaEje === "ancho" ? "ancho" : "alto")},\n` : ""}    mat: ${JSON.stringify(o.mat || "plastic")},
+${o.curva ? `    curva: ${fmtNum(o.curva)},\n    curvaEje: ${JSON.stringify(o.curvaEje === "ancho" ? "ancho" : "alto")},\n` : ""}${o.colorFijo ? "    colorFijo: true,\n" : ""}    mat: ${JSON.stringify(o.mat || "plastic")},
     matColor: ${JSON.stringify(o.matColor || "")},
     matRough: ${o.matRough != null ? fmtNum(o.matRough) : "null"},
     float: ${fmtNum(o.float || 0)},
@@ -13313,7 +13313,7 @@ function App() {
     setObjects(objs.filter((o) => o.id !== id));
     setObjectTransformsByKf(nextTf);
   };
-  const updateObject = (id, patch) => setObjects((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)));
+  const updateObject = (id, patch) => { if (window.TEMA && TEMA.cliente && patch && ((patch.matColor) || patch.tint || patch.ballCols)) patch = { ...patch, colorFijo: true }; /* web de un cliente: el color que elige se ve tal cual, sin pasar por la paleta de la marca */ setObjects((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o))); };
   window.__brApply = (id, mut) => setObjects((prev) => prev.map((o) => (o.id === id ? { ...o, ...mut(o) } : o)));
   /* ---- Carpetas (solo organización) ---- */
   const folderOf = (o) => { let q = o, n = 0; while (q && q.parent && n++ < 12) { const par = objects.find((x) => x.id === q.parent); if (!par) break; q = par; } const f = q && q.folder; return f && folders.some((x) => x.id === f) ? f : null; };
@@ -13922,7 +13922,8 @@ function App() {
     if (p.reflection) setReflection((prev) => ({ ...prev, ...p.reflection }));
     setDock(pickDock(p.dock));
     setSeo({ ...DEFAULT_SEO, ...(p.seo || {}) });
-    setLoader({ ...DEFAULT_LOADER, ...(p.loader || {}) });
+    setLoader({ ...DEFAULT_LOADER, ...(p.loader || {}) }); /* web de un cliente: el dibujo de carga de la base es el de Planeta Niños; se cambia por la silueta del logo actual de la ficha */
+    if (/11808 1538\.95/.test((p.loader && p.loader.svg) || "") && window.TEMA && TEMA.cliente && TEMA.listo) TEMA.listo.then(() => { try { const r = TEMA.logo3dRaw; if (!r || !/^data:image\/svg/i.test(r)) return; const pr = r.split(","), x = pr.slice(1).join(","), t = /;base64/i.test(pr[0]) ? decodeURIComponent(escape(atob(x))) : decodeURIComponent(x); if (/<svg/i.test(t)) setLoader((l) => ({ ...l, svg: t.slice(t.indexOf("<svg")) })); } catch (e) {} });
     setCursor({ ...DEFAULT_CURSOR, ...(p.cursor || {}) });
     setProgressBar({ ...DEFAULT_PROGRESS_BAR, ...(p.progressBar || {}) });
     setBackTop({ ...DEFAULT_BACKTOP, ...(p.backTop || {}) });

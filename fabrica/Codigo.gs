@@ -130,7 +130,7 @@ function fichaAplicar_(id, v, quien, sinEspejo) {
     if (v.mapsUrl !== undefined) { var m = String(v.mapsUrl || '').trim(); m = /^https:\/\/[^\s<>"]{8,400}$/.test(m) ? m : ''; if (d.datos.mapsUrl !== m) { cambios.push('mapsUrl'); kv.mapsUrl = 1; } d.datos.mapsUrl = m; }
     if (v.whatsapp !== undefined) { var w = String(v.whatsapp || '').replace(/\D/g, '').slice(0, 15); if (d.whatsapp !== w) { cambios.push('whatsapp'); kv.whatsapp = 1; } d.whatsapp = w; d.datos.whatsapp = w; }
     if (v.planes !== undefined) { d.datos.planes = fichaPlanes_(v.planes, d.datos.planes); cambios.push('planes'); kv.planes = 1; }
-    if (lg && d.logo !== lg) { d.logo = lg; cambios.push('logo'); kv.logo = 1; }
+    if (lg && d.logo !== lg) { d.logo = lg; cambios.push('logo'); kv.logo = 1; var l3n = v.logo3d ? logoValido_(v.logo3d) : ''; if (l3n) d.logo3d = l3n; else delete d.logo3d; /* la silueta siempre es la del logo nuevo: nunca queda la del anterior */ }
     if (!cambios.length) return { ok: true, data: { fichaV: d.fichaV || '', sinCambios: true } };
     d.fichaV = new Date().toISOString();
     d.fichaHist = (d.fichaHist || []).concat([{ f: d.fichaV, q: quien, k: cambios.join(',') }]).slice(-30);
@@ -185,8 +185,8 @@ function rvPlanesAFicha_(usuario) {
   if (RV_ESPEJO || usuario === 'sistema' || !RV_CTX.id) return;
   try { fichaAplicar_(RV_CTX.id, { planes: planesActivos_().map(function (p) { return { nombre: p.nombre, descripcion: p.descripcion || '', precio: Number(p.precio) || 0 }; }) }, 'panel', true); } catch (e) { }
 }
-function rvLogoAFicha_(logo, usuario) {
-  var r = fichaAplicar_(RV_CTX.id, { logo: logo }, 'panel', true);
+function rvLogoAFicha_(logo, usuario, logo3d) {
+  var r = fichaAplicar_(RV_CTX.id, { logo: logo, logo3d: logo3d || '' }, 'panel', true);
   if (!r.ok) throw err_('DATO_INVALIDO', r.mensaje || 'No pude guardar el logo.');
   return { guardado: true };
 }

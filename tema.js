@@ -143,6 +143,7 @@ T.aplicarDatos=function(P){var D=T.datosDemo();if(!D||!P)return;
   (P.sections||[]).forEach(function(s){if(s&&s.type==='footer'){
     if(T.sinRecolor){/* sitio propio del cliente: los datos de la ficha mandan, pero si faltan se conserva lo que ya tiene el sitio: nunca se pierde un dato básico */
       s.address=D.dir||s.address||'';s.phone=D.tel||s.phone||'';s.whatsapp=D.wa||s.whatsapp||'';return}
+    if(T.logo&&s.logo)s.logo=T.logo;/* el pie muestra siempre el logo actual de la ficha, nunca el que tenía la demo */
     s.address=D.dir||'Tu dirección, tu ciudad';s.phone=D.tel;s.whatsapp=D.wa;s.text='Salón de fiestas y eventos. ¡Tu fiesta, a tu manera!';
     s.col1Links=String(s.col1Links||'').split('\n').map(function(l){return /wa\.me/.test(l)?'Contacto | '+(wlink||'#sin-config-wa'):l}).filter(Boolean).join('\n')}});
   if(T.sinRecolor){if(P.fab){P.fab.phone=D.wa||P.fab.phone;P.fab.address=D.dir||P.fab.address;P.fab.mapUrl=D.maps||P.fab.mapUrl}return}

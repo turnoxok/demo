@@ -905,7 +905,7 @@ var ADMIN = {
   },
   'admin.guardarLogo': function (p, u) {   // solo en el sistema único: el logo vive en la ficha y de ahí lo toman todas las páginas
     if (typeof rvLogoAFicha_ !== 'function') throw err_('NO_DISPONIBLE', 'Este sistema no guarda el logo.');
-    return rvLogoAFicha_(p.logo, u.email);
+    return rvLogoAFicha_(p.logo, u.email, p.logo3d);
   },
   'admin.subirFoto': subirFoto_,
   'admin.contenido': function () { return leer_('Contenido').sort(function (a, b) { return a.orden - b.orden; }).map(limpio_); },
