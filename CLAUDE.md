@@ -73,6 +73,7 @@ Ante un problema de lentitud o peso: pensar qué haría un especialista en 3D y 
 - 06/12: el color principal y el nombre que el cliente cambia en su panel (Ajustes) pasan a la ficha y se ven en la web; si el dispositivo tenía guardada la marca vieja, la página se vuelve a abrir sola una vez con la nueva (no en el editor ni el admin). La escena 3D de un cliente no se repinta.
 - 06/12: oro, cromo, plata y los demás materiales con color propio, y los objetos con color fijo, nunca se recolorean con la marca.
 - 06/12: los clientes nuevos traen `.github/workflows/armar-web.yml`: después de cada «Publicar en su web», GitHub arma la web sola (app.js y piezas bk-* de ese cliente). Ver `herramientas/README.md`. Los clientes viejos no lo tienen.
+- 09/12: si un cliente cambia de dominio, se carga en su ficha del admin → Venta y cobros → «Link de la web vendida». Al guardar se actualizan también su ficha (botón del editor, Mi web) y el link de los mails de reserva (queda en vivo cuando Ronaldo implementa la nueva versión de la fábrica). Ojo: los datos para Google del 3D base (SEO) todavía dicen Planeta Niños / Oro Verde y los heredan los clientes nuevos.
 
 ## Al terminar algo
 Si se decidió algo, se corrigió un error o algo quedó andando, se actualiza esta hoja en el momento y se le avisa a Ronaldo en una línea.
