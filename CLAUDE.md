@@ -81,7 +81,7 @@ Ante un problema de lentitud o peso: pensar qué haría un especialista en 3D y 
   - Reservas tipo asistente (cumple → invitados → días con precio → horario → combo → resumen) con `"asistente": true` en reservar/config.json (demo lo tiene; un cliente nuevo lo hereda). Planes muestra «Armá la fiesta en un minuto». Interruptores apagados si no están: `"horaFlexible"` (hora de inicio a elección) y `"soloSusHorarios"` (cada combo solo en los horarios donde tiene precio).
   - Panel: abre al instante con lo último visto, inicio con botonera, «Descargar la app» con el logo, nombre y color del salón (se arma solo, sin archivos aparte), y «Cumples que vuelven» (envío automático apagado; en las demos se muestra como ejemplo).
   - Galería y planes muestran el logo del salón (imagen con `data-logo`).
-- 09/12: panel de las demos: abre siempre en el Inicio (botonera) con «Mi web» primero, destacado con el color de la marca («Mirá cuánto sale tu web»); botón «‹ Inicio» arriba de cada sección en el celu; si la sesión guardada no vale, vuelve a entrar sola sin avisos (en los clientes sigue igual).
+- 09/12: panel de las demos: abre siempre en el Inicio (botonera) con «Mi web» primero, destacado con el color de la marca («Mirá cuánto sale tu web»); «Ver mi página» (antes «Volver al sitio») sin encimarse con el reloj; si la sesión guardada no vale, vuelve a entrar sola sin avisos (en los clientes sigue igual).
 - 09/12: invitación nueva (la de Atípico, en general): piezas con volumen y fondo de confites dibujados con los colores de cada demo o cliente; el logo es el de la ficha. En las demos el video sigue apagado; en la web de un cliente nuevo está habilitado.
 
 ## Al terminar algo

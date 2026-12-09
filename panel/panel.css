@@ -117,6 +117,8 @@ h3.sec{font-size:.74rem;letter-spacing:.2em;text-transform:uppercase;color:var(-
 .tile-web .tile-ic{grid-row:1/3;background:rgba(255,255,255,.22);color:inherit;margin:0}
 .tile-web b{font-size:1rem}.tile-web small{color:inherit;opacity:.92;font-size:.8rem;font-weight:600}
 .tile-web small::after{content:' ›'}
-/* volver al inicio desde cualquier sección */
-.al-inicio{display:inline-flex;align-items:center;gap:.3rem;margin:.2rem 0 0 1rem;height:36px;padding:0 1rem;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 .85rem inherit;font-family:inherit;cursor:pointer}
-@media(min-width:900px){.al-inicio{display:none}}
+/* el reloj de la demo (arriba a la derecha) nunca se encima con «Ver mi página» */
+#tema-cinta{max-width:calc(100vw - 168px)!important}
+#tema-reloj{font-size:10.5px!important}
+#tema-cinta a{font-size:10px!important;padding:0 8px!important;white-space:nowrap}
+@media(max-width:400px){.weeb-back{padding:0 11px;font-size:.78rem}#tema-cinta{max-width:calc(100vw - 148px)!important}#tema-cinta button{display:none!important}}

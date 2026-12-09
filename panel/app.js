@@ -168,7 +168,7 @@ function marca() {
 function firma() { return h('div', { class: 'firma' }, 'Hecho con ', h('a', { href: 'https://www.tuweeb.com', target: '_blank', rel: 'noopener' }, 'tuweeb')); }
 function logo(alto) { return h('img', { src: (window.TEMA && TEMA.logo) || S.pub.logoUrl || 'weeb-logo.svg', alt: S.pub.nombre || 'tuweeb', style: 'max-height:' + alto + 'px', onerror: ev => { if (!ev.target.dataset.f) { ev.target.dataset.f = 1; ev.target.src = 'weeb-logo.svg'; } } }); }
 
-const volverBtn = () => h('button', { class: 'weeb-back', onclick: () => { if (window.parent !== window) parent.postMessage('weeb-cerrar', location.origin); else location.href = '../'; } }, '← Volver al sitio');
+const volverBtn = () => h('button', { class: 'weeb-back', onclick: () => { if (window.parent !== window) parent.postMessage('weeb-cerrar', location.origin); else location.href = '../'; } }, '← Ver mi página');
 async function iniciarSesion(r, email) { S.token = r.token; S.user = r; try { localStorage.setItem('pc-user', JSON.stringify(r)); } catch (e) {} localStorage.setItem('weeb_token', r.token); localStorage.setItem('weeb_email', email); try { localStorage.setItem('weeb_email_' + ((window.TEMA && TEMA.demoId) || ''), email); } catch (e) {} await entrar(); }
 /** Usuario creado sin clave: la elige él mismo la primera vez (solo funciona mientras no tenga una). */
 function pantallaPrimeraClave(email) {
@@ -237,7 +237,6 @@ function render() {
     h('header', { class: 'top' }, h('span', { class: 'back-sp' }), h('div', { class: 'name' }, S.pub.nombre), h('button', { class: 'icon', title: 'Salir', 'aria-label': 'Salir', onclick: () => salir() }, '⎋')),
     ...[main, firma(), tabs, S.view !== 'inicio' ? h('button', { class: 'menu-pill', type: 'button', onclick: () => { S.view = 'inicio'; render(); window.scrollTo(0, 0); } }, svg(IC.inicio), 'Inicio') : null].filter(Boolean));
   VISTAS[S.view][1](main);
-  if (S.view !== 'inicio') main.before(h('button', { class: 'al-inicio', type: 'button', onclick: () => { S.view = 'inicio'; render(); window.scrollTo(0, 0); } }, '‹ Inicio'));
 }
 const cargando = el => { if (cargandoSilencioso) { cargandoSilencioso = false; return; } el.replaceChildren(h('p', { class: 'empty' }, h('img', { class: 'tw3d', src: 'tuweeb-icono.svg', alt: 'tuweeb' }))); };
 const fab = fn => h('button', { class: 'fab', 'aria-label': 'Nueva reserva', onclick: fn }, '+');
