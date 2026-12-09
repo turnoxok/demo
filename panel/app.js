@@ -39,12 +39,23 @@ const $app = () => $('#app');
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.instalar = e; try { pintarInstalar(); if (S.user && !sheetEl && S.view === 'ajustes') render(); } catch (x) {} });
 
 async function fetchSeguro(url, opts) { if (window.TEMA && TEMA.demoId && !TEMA.cliente) { if (!window.DEMO_BACKEND) throw new Error('No se pudo iniciar la web. Recargá la página.'); return DEMO_BACKEND.fetch(url, opts); } const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 45000); try { return await fetch(url, { ...(opts || {}), signal: ctl.signal }); } catch (e) { throw new Error(e && e.name === 'AbortError' ? 'Está tardando demasiado. Probá de nuevo en un momento.' : 'No hay conexión. Revisá tu internet y probá de nuevo.'); } finally { clearTimeout(tm); } }
-async function llamar(action, data, publico) {
+const esDemo = () => !!(window.TEMA && TEMA.demoId && !TEMA.cliente);
+/* En una demo el panel es un vistazo: si la sesión guardada ya no vale, entra de nuevo sola con la clave inicial (sin avisos). */
+async function demoReentrar() {
+  const em = (TEMA.demo && TEMA.demo.email) || localStorage.getItem('weeb_email_' + TEMA.demoId) || (S.user && S.user.email) || '';
+  if (!em) throw new Error('sin mail');
+  const r = await llamar('login', { email: em, clave: 'demo1234' }, false, true);
+  S.token = r.token; S.user = r; localStorage.setItem('weeb_token', r.token); try { localStorage.setItem('pc-user', JSON.stringify(r)); } catch (e) {}
+}
+async function llamar(action, data, publico, reintento) {
   const get = publico === 'get';
   const url = S.cfg.api + (get ? '?' + new URLSearchParams({ action, ...(S.cfg.cliente ? { cl: S.cfg.cliente } : {}), ...(data || {}) }) : '');
   const r = await fetchSeguro(url, get ? {} : { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: S.token, ...(S.cfg.cliente ? { cl: S.cfg.cliente } : {}), ...(data || {}) }) });
   let j; try { j = await r.json(); } catch (e) { throw new Error('No hay conexión con el servidor. Probá de nuevo.'); }
-  if (!j.ok) { if (j.error === 'NO_AUTORIZADO' && S.token) { salir(true); } const e = new Error(j.mensaje || j.error); e.codigo = j.error; throw e; }
+  if (!j.ok) {
+    if (j.error === 'NO_AUTORIZADO' && S.token && esDemo() && !reintento && action !== 'login') { try { await demoReentrar(); return await llamar(action, data, publico, true); } catch (e) {} }
+    if (j.error === 'NO_AUTORIZADO' && S.token) { salir(true); } const e = new Error(j.mensaje || j.error); e.codigo = j.error; throw e;
+  }
   return j.data;
 }
 /* ───── Panel rápido: lo que ya se vio se muestra al instante y se actualiza solo por atrás ─────
@@ -197,7 +208,7 @@ function pintarInstalar() {
   const ayuda = h('p', { class: 'muted small', style: 'margin-top:.6rem', hidden: true }, ios ? 'En iPhone: tocá el botón Compartir de Safari (el cuadrado con la flecha) y elegí «Agregar a inicio».' : 'Tocá el menú del navegador (los 3 puntitos) y elegí «Instalar app» o «Agregar a la pantalla de inicio».');
   b.replaceChildren(h('button', { type: 'button', class: 'btn block', style: 'margin-bottom:.2rem', onclick: async () => { if (S.instalar) { S.instalar.prompt(); await S.instalar.userChoice; S.instalar = null; pintarInstalar(); } else ayuda.hidden = false; } }, '📲 Descargar la app'), ayuda);
 }
-function salir(vencida) { pcBorrarTodo(); try { localStorage.removeItem('pc-user'); } catch (e) {} if (!vencida && window.TEMA && TEMA.demoId) { try { sessionStorage.setItem('weeb_salio', '1'); } catch (e) {} } S.token = ''; S.user = null; localStorage.removeItem('weeb_token'); cerrar(true); if (vencida) toast('La sesión venció. Volvé a entrar.', 'err'); pantallaLogin(); }
+function salir(vencida) { pcBorrarTodo(); try { localStorage.removeItem('pc-user'); } catch (e) {} if (!vencida && window.TEMA && TEMA.demoId) { try { sessionStorage.setItem('weeb_salio', '1'); } catch (e) {} } S.token = ''; S.user = null; localStorage.removeItem('weeb_token'); cerrar(true); if (vencida && !esDemo()) toast('La sesión venció. Volvé a entrar.', 'err'); pantallaLogin(); }
 
 async function entrar() {
   if (S.user && S.user.rol === 'encargada') { renderEncargada(); return; }   // la encargada no usa el resto del panel
@@ -214,7 +225,7 @@ const salonColor = id => (S.cfg && S.cfg.colores || {})[id] || '';   /* config.j
 const barraSalon = id => salonColor(id) ? 'border-left:5px solid ' + salonColor(id) + ';padding-left:.6rem' : null;
 const salonDe = id => (S.salones.find(s => s.id === id) || {}).nombre || '';
 
-const ACTIVAR = /[?&]activar=1/.test(location.search); if (ACTIVAR) S.view = 'web';
+const ACTIVAR = /[?&]activar=1/.test(location.search); if (ACTIVAR && !(window.TEMA && TEMA.demoId && !TEMA.cliente)) S.view = 'web';   /* en la demo se abre siempre en el inicio (ahí está «Mi web» destacado) */
 const VISTAS = { inicio: ['Inicio', vInicio], agenda: ['Agenda', vAgenda], reservas: ['Reservas', vReservas], caja: ['Caja', vCaja], turnos: ['Planes', vTurnos], cumples: ['Cumples', vCumples], web: ['Mi web', vWeb], ajustes: ['Ajustes', vAjustes] };
 function render() {
   if (S.user && S.user.rol === 'encargada') return renderEncargada();
@@ -226,6 +237,7 @@ function render() {
     h('header', { class: 'top' }, h('span', { class: 'back-sp' }), h('div', { class: 'name' }, S.pub.nombre), h('button', { class: 'icon', title: 'Salir', 'aria-label': 'Salir', onclick: () => salir() }, '⎋')),
     ...[main, firma(), tabs, S.view !== 'inicio' ? h('button', { class: 'menu-pill', type: 'button', onclick: () => { S.view = 'inicio'; render(); window.scrollTo(0, 0); } }, svg(IC.inicio), 'Inicio') : null].filter(Boolean));
   VISTAS[S.view][1](main);
+  if (S.view !== 'inicio') main.before(h('button', { class: 'al-inicio', type: 'button', onclick: () => { S.view = 'inicio'; render(); window.scrollTo(0, 0); } }, '‹ Inicio'));
 }
 const cargando = el => { if (cargandoSilencioso) { cargandoSilencioso = false; return; } el.replaceChildren(h('p', { class: 'empty' }, h('img', { class: 'tw3d', src: 'tuweeb-icono.svg', alt: 'tuweeb' }))); };
 const fab = fn => h('button', { class: 'fab', 'aria-label': 'Nueva reserva', onclick: fn }, '+');
@@ -790,13 +802,14 @@ function vInicio(main) {
   const fecha = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
   const T = [
     ['agenda', 'Agenda', 'Tus fechas'], ['reservas', 'Reservas', 'Ver y cargar'], ['caja', 'Caja', 'Ingresos y gastos'],
-    ['turnos', 'Planes', 'Combos y horarios'], ['cumples', 'Cumples que vuelven', 'Avisos para volver'], ['web', 'Mi web', 'Tu plan'],
+    ['turnos', 'Planes', 'Combos y horarios'], ['cumples', 'Cumples que vuelven', 'Avisos para volver'], ['web', 'Mi web', esDemo() ? 'Mirá cuánto sale tu web' : 'Tu plan'],
     ['ajustes', 'Ajustes', 'Datos y clave'], ['verweb', 'Ver mi web', 'Se abre aparte', '../'], ['invitacion', 'Invitaciones', 'Para compartir', '../invitacion.html']
   ];
+  if (esDemo()) T.unshift(T.splice(T.findIndex(x => x[0] === 'web'), 1)[0]);   /* demo: «Mi web» primero y destacado, para ver los precios */
   const tile = ([k, t, s, href]) => {
     const kids = [h('span', { class: 'tile-ic' }, svg(IC[k])), h('b', null, t), h('small', null, s)];
     return href ? h('a', { class: 'tile', href, target: '_blank', rel: 'noopener' }, kids)
-      : h('button', { class: 'tile' + (k === 'cumples' ? ' tile-nuevo' : ''), type: 'button', onclick: async () => { await (S.baseP || 0); S.view = k; render(); window.scrollTo(0, 0); } }, kids);
+      : h('button', { class: 'tile' + (k === 'web' && esDemo() ? ' tile-web' : k === 'cumples' && !esDemo() ? ' tile-nuevo' : ''), type: 'button', onclick: async () => { await (S.baseP || 0); S.view = k; render(); window.scrollTo(0, 0); } }, kids);
   };
   main.replaceChildren(h('div', { class: 'hola' }, h('h2', null, saludo), h('p', { class: 'muted' }, fecha.charAt(0).toUpperCase() + fecha.slice(1))),
     h('div', { class: 'tiles' }, T.map(tile)));

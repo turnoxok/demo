@@ -110,3 +110,13 @@ h3.sec{font-size:.74rem;letter-spacing:.2em;text-transform:uppercase;color:var(-
 @media(max-width:899px){.tabs{display:none}body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}.fab{bottom:calc(76px + env(safe-area-inset-bottom))}}
 @media(min-width:900px){.menu-pill{display:none}.tiles{grid-template-columns:repeat(3,minmax(0,220px))}}
 @media(max-width:360px){.tile{min-height:100px;padding:.75rem .6rem}.tile b{font-size:.78rem}}
+
+/* demo: «Mi web» primero, a lo ancho y con el color de la marca */
+.tile-web{grid-column:1/-1;min-height:0;display:grid;grid-template-columns:auto 1fr;column-gap:.85rem;row-gap:.1rem;align-items:center;background:var(--brand);border-color:var(--brand);color:var(--brand-ink,#fff);box-shadow:0 14px 30px -14px var(--brand)}
+.tile-web:hover{background:var(--brand);filter:brightness(1.06)}
+.tile-web .tile-ic{grid-row:1/3;background:rgba(255,255,255,.22);color:inherit;margin:0}
+.tile-web b{font-size:1rem}.tile-web small{color:inherit;opacity:.92;font-size:.8rem;font-weight:600}
+.tile-web small::after{content:' ›'}
+/* volver al inicio desde cualquier sección */
+.al-inicio{display:inline-flex;align-items:center;gap:.3rem;margin:.2rem 0 0 1rem;height:36px;padding:0 1rem;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 .85rem inherit;font-family:inherit;cursor:pointer}
+@media(min-width:900px){.al-inicio{display:none}}
