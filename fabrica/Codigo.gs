@@ -878,6 +878,7 @@ function doPost(e) {
 function doGet(e) {
   try {
     var p = (e && e.parameter) || {};
+    if (p.action === 'cumplesBaja') return cumplesBajaPagina_(p);   // baja de los avisos de cumpleaños (Cumples.gs): página simple
     if (p.cl) return rvEntrada_(p, false);   // reservas de un cliente (Reservas.gs)
     if (p.action === 'demo') return json_(demoLeer_(p.id));
     if (p.action === 'estadoWeb') return json_(estadoWeb_(p.id));
