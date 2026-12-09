@@ -1033,6 +1033,7 @@ function crmAdmin_(b) {
       if (b.canal !== undefined) c[18] = texto_(b.canal, 40);
       if (b.ig !== undefined) c[20] = texto_(b.ig, 60).replace(/^@/, '');
       celdas_(x.h, x.r.fila, c);
+      if (b.web !== undefined && c[13] && x.r.demo) { try { webCambio_(x.r.demo, c[13]); } catch (e) {} }   // el link de la web vendida es también el de su sitio (botón del editor, Mi web, mails)
       if ((b.tel !== undefined || b.nombre !== undefined || b.dir !== undefined) && x.r.demo) { try { var fv = {}; if (b.tel !== undefined) fv.whatsapp = b.tel; if (b.nombre !== undefined) fv.nombre = b.nombre; if (b.dir !== undefined) fv.direccion = b.dir; fichaAplicar_(x.r.demo, fv, 'admin'); } catch (e) {} }   // el mismo WhatsApp se ve en su demo
       return { ok: true, data: true };
     }
@@ -1104,6 +1105,15 @@ function conectarReservas_(b) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { var f2 = fichaArchivo_(id), d2 = JSON.parse(f2.getBlob().getDataAsString()); d2.hojaId = hoja.id; d2.hojaUrl = hoja.url; d2.panelEmail = em; f2.setContent(JSON.stringify(d2)); } finally { lock.releaseLock(); }
   return { ok: true, data: { acceso: { email: em, clave: cl }, aviso: aviso } };
+}
+/** Cambió el dominio de un cliente (lo cargaste en «Link de la web vendida»): la ficha (botón del editor, Mi web, publicar) y el link de los mails de reserva pasan al nuevo. */
+function webCambio_(id, w) {
+  var nuevo = String(w || '').trim().replace(/[?#].*$/, '').replace(/\/?$/, '/'); if (!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\//i.test(nuevo)) return;
+  var f = fichaArchivo_(id); if (!f) return; var d = JSON.parse(f.getBlob().getDataAsString()); if (!d.repo) return;
+  var viejo = String(d.repoUrl || ''); if (viejo === nuevo) return;
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { var f2 = fichaArchivo_(id), d2 = JSON.parse(f2.getBlob().getDataAsString()); d2.repoUrl = nuevo; f2.setContent(JSON.stringify(d2)); } finally { lock.releaseLock(); }
+  try { if (rvUsar_(id)) { var u = String(config_().urlReservas || ''); if (!u || (viejo && u.indexOf(viejo) === 0)) guardarConfig_({ valores: { urlReservas: nuevo + 'reservar/' } }, 'sistema'); } } catch (e) {}
 }
 /** Vincula un sitio que YA existe (como el de Planeta Niños) con su ficha del admin, sin crear, copiar ni tocar nada del sitio. */
 function vincularWeb_(b) {
