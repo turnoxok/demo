@@ -74,6 +74,7 @@ Ante un problema de lentitud o peso: pensar qué haría un especialista en 3D y 
 - 06/12: oro, cromo, plata y los demás materiales con color propio, y los objetos con color fijo, nunca se recolorean con la marca.
 - 06/12: los clientes nuevos traen `.github/workflows/armar-web.yml`: después de cada «Publicar en su web», GitHub arma la web sola (app.js y piezas bk-* de ese cliente). Ver `herramientas/README.md`. Los clientes viejos no lo tienen.
 - 09/12: si un cliente cambia de dominio, se carga en su ficha del admin → Venta y cobros → «Link de la web vendida». Al guardar se actualizan también su ficha (botón del editor, Mi web) y el link de los mails de reserva (queda en vivo cuando Ronaldo implementa la nueva versión de la fábrica). Ojo: los datos para Google del 3D base (SEO) todavía dicen Planeta Niños / Oro Verde y los heredan los clientes nuevos.
+- 09/12: «Cumples que vuelven» con mails automáticos (`fabrica/Cumples.gs`): apagado para todos; se prende por cliente desde su panel (propiedad CUMPLES:<cliente>). Guarda textos, marcas, bajas y ajustes en la pestaña «Cumples» de la planilla del cliente (aparece solo cuando su panel la usa). Disparador diario `cumplesDiario` (10 h). Hoy solo lo tiene el panel de Atípico.
 
 ## Al terminar algo
 Si se decidió algo, se corrigió un error o algo quedó andando, se actualiza esta hoja en el momento y se le avisa a Ronaldo en una línea.
