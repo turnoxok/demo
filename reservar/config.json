@@ -1,4 +1,5 @@
 {
  "api": "https://script.google.com/macros/s/AKfycbx9xPe7EbrKe_Xn_IfGTwdTgkYJJZHmWycGWnLvQJ3L07-pR3asJUT48nvrXhZBQeAB/exec",
- "volver": "../"
+ "volver": "../",
+ "asistente": true
 }

@@ -48,16 +48,18 @@ if(id){
   if(cacheada){cacheada.id=id;conDemo(cacheada);T.fresca=Promise.race([pedir().then(function(d){if(T.demo){T.demo.datos=d.datos;T.demo.fichaV=d.fichaV;T.demo.whatsapp=d.whatsapp;T._dd=null}/* la marca guardada en este dispositivo quedó vieja (cambiaron color, nombre o logo en el panel o el admin): se vuelve a abrir una vez con la nueva, que ya quedó guardada. No en el editor ni en el admin, para no perder lo que se está haciendo */try{if(JSON.stringify(aDemo(d))!==JSON.stringify(aDemo(cacheada))&&!/(editor\.html|\/crear\/|\/admin\/)/.test(location.pathname)){var rk='tuweeb-rl:'+id+':'+(d.fichaV||'');if(!sessionStorage.getItem(rk)){sessionStorage.setItem(rk,'1');location.reload()}}}catch(e){}return d}),new Promise(function(r){setTimeout(r,2500)})]).catch(function(){});pedir().then(function(d){if(T.demo){T.demo.creada=d.creada;T.demo.conPedido=d.conPedido;T.demo.suspendida=d.suspendida;suspender(!!d.suspendida);if(!d.suspendida)try{document.documentElement.style.overflow=''}catch(e){}}}).catch(function(){})}
   else{
     /* primera vez en este dispositivo: la página espera (hasta 5 s) la marca de la demo para no mostrar la de otro negocio */
+    if(!T.cliente){   /* web de un cliente: abre directo con su marca, sin la pantalla de tuweeb */
     var st=document.createElement('style');st.id='tema-espera';st.textContent='html.tema-espera body{visibility:hidden}';document.head.appendChild(st);R.classList.add('tema-espera');
     /* mientras tanto: ni logo ni nombre de otro negocio; pantalla neutra de tuweeb y pestaña neutra */
     try{document.title='tuweeb · preparando tu weeb';var fv=document.querySelector('link[rel~=icon]');if(fv){fv.type='image/svg+xml';fv.href=RAIZ+'reservar/tuweeb-icono.svg'}
       var sp=document.createElement('div');sp.id='tema-splash';sp.setAttribute('role','status');sp.style.cssText='position:fixed;inset:0;z-index:2147483000;display:grid;place-content:center;justify-items:center;gap:14px;background:linear-gradient(#2b1c44,#1a1026);color:#fbf9ff;font:600 15px Montserrat,system-ui,sans-serif;visibility:visible';
       sp.innerHTML='<img src="'+RAIZ+'reservar/tuweeb-icono.svg" alt="" width="84" height="84" style="animation:tsp 1.4s ease-in-out infinite"><span>Preparando tu weeb…</span><style>@keyframes tsp{50%{transform:scale(1.08);opacity:.75}}@media(prefers-reduced-motion:reduce){#tema-splash img{animation:none!important}}</style>';
       (document.body||R).appendChild(sp);
-      if(!document.body)document.addEventListener('DOMContentLoaded',function(){if(!sp.parentNode&&R.classList.contains('tema-espera'))document.body.appendChild(sp)})}catch(e){}
+      if(!document.body)document.addEventListener('DOMContentLoaded',function(){if(!sp.parentNode&&R.classList.contains('tema-espera'))document.body.appendChild(sp)})}catch(e){}}
     T.listo=new Promise(function(ok){var fin=function(){R.classList.remove('tema-espera');var sp=document.getElementById('tema-splash');if(sp)sp.remove();ok()};var tm=null;var mal=function(){clearTimeout(tm);if(T.cliente){fin();return}/* la web de un cliente nunca queda trabada: abre igual con lo que trae */var sp=document.getElementById('tema-splash');if(sp){sp.innerHTML='<img src="'+RAIZ+'reservar/tuweeb-icono.svg" alt="" width="64" height="64"><span style="text-align:center;max-width:280px">No pudimos abrir esta web. Revisá tu conexión o que el link esté completo.</span><button type="button" style="all:unset;cursor:pointer;background:#e8693a;color:#fff;padding:12px 22px;border-radius:999px;font-weight:700" onclick="location.reload()">Reintentar</button>'}else fin()};
       tm=setTimeout(mal,T.cliente?8000:20000);
-      pedir().then(function(d){clearTimeout(tm);conDemo(d);aplicar();T.tarde=true;if(/^tuweeb · preparando/.test(document.title))document.title=(T.nombre||'tuweeb');if(window.__temaListo)window.__temaListo();fin()},function(){mal()})});
+      /* web de un cliente, primera visita: usa la copia de su marca que está en el mismo sitio (tema-datos.json, llega al instante) en vez de esperar al servidor; la del servidor se trae por atrás y queda guardada para la próxima */
+      (T.cliente?fetch(RAIZ+'tema-datos.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){if(!d||!d.nombre)throw 0;d.id=id;ls('s',CK+id,JSON.stringify(d));pedir().catch(function(){});return d}).catch(function(){return pedir()}):pedir()).then(function(d){clearTimeout(tm);conDemo(d);aplicar();T.tarde=true;if(/^tuweeb · preparando/.test(document.title))document.title=(T.nombre||'tuweeb');if(window.__temaListo)window.__temaListo();fin()},function(){mal()})});
   }
   /* cinta de demo: en el sitio, planes, galería e invitaciones siempre se ve que es una demo y cómo entrar al panel */
   if(!T.cliente&&!/\/(crear\/|editor\.html)/.test(location.pathname)&&window.top===window.self){
@@ -106,6 +108,8 @@ T.hex=function(x){var h=limpio(x);if(!h||!mapa)return x;var o=toHsl(h),r=T.mapHs
 function svg3d(u){if(!/^data:image\/svg\+xml/i.test(u||''))return null;try{var p=u.split(','),x=p.slice(1).join(','),t=/;base64/i.test(p[0])?atob(x):decodeURIComponent(x),vb=/viewBox\s*=\s*["']([^"']+)["']/.exec(t),w,h;if(vb){var n=vb[1].trim().split(/[\s,]+/).map(Number);w=n[2];h=n[3]}else{w=parseFloat((/\swidth\s*=\s*["']?([\d.]+)/.exec(t)||[])[1]);h=parseFloat((/\sheight\s*=\s*["']?([\d.]+)/.exec(t)||[])[1])}return w>0&&h>0?{url:u+'#logo.svg',aspect:w/h}:null}catch(e){return null}}
 /* El visor 3D llama a esto con su lista de objetos cuando la marca ya está lista: cambia el logo y lo encaja en el lugar del original */
 T.aplicarLoader=function(L){if(!L)return;
+  /* web del cliente con su propia pantalla de carga (no es el dibujo de la plantilla): se respeta tal cual la armó en el editor */
+  if(T.cliente&&String(L.svg||'').indexOf('0 0 11808 1538.95')<0)return;
   try{
     if(T.plano){
       /* logo plano sobre su silueta, igual que en el 3D: el contorno se dibuja y después aparece el logo */
@@ -140,7 +144,7 @@ document.addEventListener('click',function(e){if(!T.demoId||T.cliente||/\/panel\
 document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="#sin-config"]');if(!a)return;e.preventDefault();e.stopImmediatePropagation();T.avisoSinConfig(a.getAttribute('href'))},true);
 T.aplicarDatos=function(P){var D=T.datosDemo();if(!D||!P)return;
   if(T.logo&&!T.sinRecolor&&P.menu&&P.menu.logoUrl)P.menu.logoUrl=T.logo;/* el logo flotante es siempre el de la ficha (el mismo de la carga, el pie y el 3D) */
-  if(P.menu&&P.menu.items)P.menu.items.forEach(function(it){if(it&&/maps/.test(it.href||'')&&(D.maps||D.dir)){it.href='./mapa.html';it.newTab=false;it.ask='¿Ver cómo llegar?'}});
+  if(P.menu&&P.menu.items)P.menu.items.forEach(function(it){if(it&&/maps|sin-config-mapa/.test(it.href||'')&&(D.maps||D.dir)){it.href='./mapa.html';it.newTab=false;it.ask='¿Ver cómo llegar?'}});
   var nom=D.nombre,wlink=(T.cliente&&D.wa)?'https://wa.me/'+D.wa+'?text='+encodeURIComponent('¡Hola! Quiero consultar por una reserva en '+nom+'.'):'';/* demo: el botón de WhatsApp nunca funciona; en la web de un cliente usa el WhatsApp que cargó en su panel */
   (P.sections||[]).forEach(function(s){if(s&&s.type==='footer'){
     if(T.sinRecolor){/* sitio propio del cliente: los datos de la ficha mandan, pero si faltan se conserva lo que ya tiene el sitio: nunca se pierde un dato básico */
@@ -197,7 +201,7 @@ function dato(v){var D=T.datosDemo&&T.datosDemo();if(!D||!v)return v;
 function logos(){
   if(!T.logo)return;
   var st=document.createElement('style');st.textContent='.tw3d{content:url("'+T.logo.replace(/"/g,'%22')+'")!important}';document.head.appendChild(st);
-  document.querySelectorAll('img[src*="planetaninos-logo"],img[src*="planetaninos-marciano"],img[src*="logo-slogan"]').forEach(function(i){i.src=T.logo;i.setAttribute('data-t','1');if(T.nombre)i.alt=T.nombre});
+  document.querySelectorAll('img[src*="planetaninos-logo"],img[src*="planetaninos-marciano"],img[src*="logo-slogan"],img[data-logo]').forEach(function(i){i.src=T.logo;i.setAttribute('data-t','1');if(T.nombre)i.alt=T.nombre});
   var f=document.querySelector('link[rel~=icon]');if(f)f.href=T.logo;
 }
 function nombres(raiz){
@@ -219,9 +223,9 @@ function enlaces(){
   document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a||a.target==='_blank'||a.hasAttribute('download'))return;
     try{var u=new URL(a.href,location.href);if(u.origin===location.origin&&!u.searchParams.has('d')&&!/^(#|mailto:|tel:)/.test(a.getAttribute('href'))){u.searchParams.set('d',T.demo.id);a.href=u.href}}catch(x){}},true);
   /* el panel instalado como app abre la demo directamente */
-  if(/\/panel\//.test(location.pathname)){var m=document.querySelector('link[rel=manifest]');if(m)fetch(m.href).then(function(r){return r.json()}).then(function(j){j.start_url='./?d='+T.demo.id;j.name='Panel '+(T.nombre||'demo');j.short_name=(T.nombre||'Panel').slice(0,12);m.href=URL.createObjectURL(new Blob([JSON.stringify(j)],{type:'application/manifest+json'}))}).catch(function(){})}
+  /* el panel instalado como app: lo arma panel/app.js (nombre, logo y dirección con su código) */
 }
-function listo(){logos();textos();enlaces();if(T.logo){var pl=0;new MutationObserver(function(){if(pl)return;pl=setTimeout(function(){pl=0;document.querySelectorAll('img[src*="planetaninos-logo"],img[src*="planetaninos-marciano"],img[src*="logo-slogan"]').forEach(function(i){if(i.src!==T.logo)i.src=T.logo;i.setAttribute('data-t','1')})},120)}).observe(document.body,{childList:true,subtree:true})}}
+function listo(){logos();textos();enlaces();if(T.logo){var pl=0;new MutationObserver(function(){if(pl)return;pl=setTimeout(function(){pl=0;document.querySelectorAll('img[src*="planetaninos-logo"],img[src*="planetaninos-marciano"],img[src*="logo-slogan"],img[data-logo]').forEach(function(i){if(i.src!==T.logo)i.src=T.logo;i.setAttribute('data-t','1')})},120)}).observe(document.body,{childList:true,subtree:true})}}
 aplicar();
 /* si la marca de la demo llega tarde (primera visita), se aplica apenas llega */
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){T.listo.then(function(){if(!T.__ok){T.__ok=1;listo()}})});else T.listo.then(function(){if(!T.__ok){T.__ok=1;listo()}});

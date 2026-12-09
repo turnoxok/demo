@@ -326,7 +326,7 @@ function pasarCliente_(b) {
   // 7b. su hoja de cálculo (reservas y pagos), creada sola en la carpeta tuweeb-clientes
   var hoja = null; try { hoja = hojaCliente_(d.nombre, repo); } catch (e) { hoja = null; }
   // 7c. su sistema de reservas: se registra su hoja, y reservar/ y panel/ de su sitio apuntan al sistema real (ya no a la simulación de la demo)
-  var acceso = null, avisoRv = '';
+  var acceso = null, avisoRv = '', conCopias = false;
   if (hoja) {
     try {
       var cl = claveNueva_();
@@ -338,14 +338,19 @@ function pasarCliente_(b) {
         var cj = {}; try { cj = JSON.parse(leer(rp)); } catch (e2) { cj = {}; }
         cj.api = EXEC_URL; cj.cliente = id; nuevo(rp, JSON.stringify(cj, null, 1));
       });
+      // copias rápidas de su marca y sus planes en su propio sitio (abre sin esperar al servidor; se actualizan solas)
+      try { var cpx = copiasArmar_(id); Object.keys(cpx).forEach(function (k) { if (cpx[k]) nuevo(k, cpx[k]); }); conCopias = !!cpx['planes-datos.json']; } catch (ecp) {}
     } catch (e) { avisoRv = 'El sitio quedó listo, pero no pude conectar su sistema de reservas (' + String(e.message || e).slice(0, 80) + ').'; acceso = null; }
   }
+  // los planes de la plantilla (Planeta Niños) nunca quedan en la web de un cliente
+  if (!conCopias && blobSha('planes-datos.json')) cambios.push({ path: 'planes-datos.json', mode: '100644', type: 'blob', sha: null });
   var deshacer = function () { try { if (hoja) DriveApp.getFileById(hoja.id).setTrashed(true); rvQuitar_(id); } catch (e) {} };
   var ref = gh_('GET', R + '/git/ref/heads/main'); if (ref.code !== 200) { deshacer(); return { ok: false, mensaje: 'No pude leer el sitio nuevo.' }; }
   var cm0 = gh_('GET', R + '/git/commits/' + ref.json.object.sha);
   var tn = gh_('POST', R + '/git/trees', { base_tree: cm0.json.tree.sha, tree: cambios }); if (tn.code !== 201) { deshacer(); return { ok: false, mensaje: 'No pude armar el sitio (' + tn.code + ').' }; }
   var cm = gh_('POST', R + '/git/commits', { message: 'Sitio de ' + d.nombre + ' (copia de la demo)', tree: tn.json.sha, parents: [ref.json.object.sha] }); if (cm.code !== 201) { deshacer(); return { ok: false, mensaje: 'No pude guardar el sitio.' }; }
   var up = gh_('PATCH', R + '/git/refs/heads/main', { sha: cm.json.sha, force: false }); if (up.code !== 200) { deshacer(); return { ok: false, mensaje: 'No pude publicar el sitio.' }; }
+  try { copiasMarcar_(id, dueno, repo); } catch (e) {}
   // 8. publicar
   var pg = gh_('POST', R + '/pages', { source: { branch: 'main', path: '/' } });
   var avisoPages = (pg.code !== 201 && pg.code !== 409) ? 'El sitio se creó pero no pude activar su publicación (' + pg.code + '). Activala en Settings → Pages.' : '';
@@ -361,6 +366,7 @@ function pasarCliente_(b) {
 function eliminarWeb_(b) {
   var id = idOk_(b.id); if (!id) return { ok: false, mensaje: 'Demo inexistente.' };
   var f = fichaArchivo_(id); if (!f) return { ok: false, mensaje: 'Esa demo no existe.' };
+  try { copiasQuitar_(id); } catch (e) {}
   var d = JSON.parse(f.getBlob().getDataAsString());
   if (d.vinculado) {   // un sitio que ya existía (ej. Planeta Niños) NUNCA se borra desde acá: solo se desvincula de la ficha
     var lk = LockService.getScriptLock(); lk.waitLock(20000);

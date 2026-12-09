@@ -16,12 +16,13 @@ Sirven para sacar del editor un sitio que abre rápido. Se usan desde el sandbox
 2. Servir el repo: `python3 -m http.server 8767` desde la raíz del repo.
 3. `node exportar.mjs http://localhost:8767/editor.html /tmp/exportado.html`
 4. `node empaquetar.mjs /tmp/exportado.html . http://localhost:8767/` (genera `index.html`, `app.js`, `lenis.min.js` y `bk-*` en la raíz)
-5. Commit y push (se publica con GitHub Pages desde `main`).
+5. `node comprimir-bk.mjs ..` (piezas a 16/8 bits: pesan casi la mitad; solo si el app.js ya las sabe leer).
+6. Commit y push (se publica con GitHub Pages desde `main`).
 
-Cada vez que cambia el editor o los modelos, repetir 3 y 4: las piezas armadas se regeneran solas.
+Cada vez que cambia el editor o los modelos, repetir 3, 4 y 5: las piezas armadas se regeneran solas.
 El logo de la plantilla queda en su propio paquete (`bk-*-logo`, lo hace `separar_logo.py` solo): en las demos se reemplaza por el del salón y no se baja.
 Si algún `bk-*` falta o no coincide, el sitio arma las piezas como siempre (más lento, pero anda).
 
 ## En la web de cada cliente (sola)
-Los clientes nuevos (Pasar a cliente) traen `.github/workflows/armar-web.yml`: cada vez que el editor publica un `index.html` sin armar, GitHub corre estos mismos pasos (con Chrome sin pantalla) y sube `index.html`, `app.js`, `lenis.min.js` y `bk-*` de ese cliente. Tarda unos minutos. No corre en demo ni en pruebas.
+Los clientes nuevos (Pasar a cliente) traen `.github/workflows/armar-web.yml`: cada vez que el editor publica un `index.html` sin armar, GitHub corre estos mismos pasos (con Chrome sin pantalla) comprime las piezas y sube `index.html`, `app.js`, `lenis.min.js` y `bk-*` de ese cliente. Si algo falla no sube nada. Tarda unos minutos. No corre en demo ni en pruebas.
 Para probar acá con el Chrome del sandbox: `CHROME_PATH=/usr/bin/google-chrome node empaquetar.mjs ...`.
