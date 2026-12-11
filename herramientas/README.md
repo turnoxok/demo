@@ -16,6 +16,7 @@ Sirven para sacar del editor un sitio que abre rápido. Se usan desde el sandbox
 2. Servir el repo: `python3 -m http.server 8767` desde la raíz del repo.
 3. `node exportar.mjs http://localhost:8767/editor.html /tmp/exportado.html`
 4. `node empaquetar.mjs /tmp/exportado.html . http://localhost:8767/` (genera `index.html`, `app.js`, `lenis.min.js` y `bk-*` en la raíz)
+4b. En demo: el index exportado trae los datos para compartir de la plantilla (Planeta Niños). Volver a poner los de tuweeb (título, descripción, og:* / twitter:* con assets/og-demo.jpg y el bloque SEO_BODY) copiándolos del index anterior.
 5. `node comprimir-bk.mjs ..` (piezas a 16/8 bits: pesan casi la mitad; solo si el app.js ya las sabe leer).
 6. Commit y push (se publica con GitHub Pages desde `main`).
 
