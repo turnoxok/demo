@@ -681,7 +681,7 @@
     rr(c, bx, by + 8, bw, bh, 58); c.fillStyle = ROd; c.fill(); c.restore();
     rr(c, bx, by, bw, bh, 58); c.fillStyle = RO; c.fill();
     rr(c, bx + 11, by + 11, bw - 22, bh - 22, 48); c.fillStyle = '#fff'; c.fill();
-    c.fillStyle = 'rgba(238,72,84,.45)'; c.fillRect(400, by + 40, 4, bh - 80); c.fillRect(680, by + 40, 4, bh - 80);
+    c.fillStyle = RO; c.globalAlpha = .45; c.fillRect(400, by + 40, 4, bh - 80); c.fillRect(680, by + 40, 4, bh - 80); c.globalAlpha = 1;
     c.textAlign = 'center';
     // fecha
     icoCal(c, 220, by + 72, .95);
