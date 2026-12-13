@@ -121,27 +121,117 @@ function invArriba_() {
     'Arriba: el logo del salón y el cartel de bienvenida (por ejemplo "¡ESTÁS INVITADO!"). Idénticos, sin redibujarlos.';
 }
 function invPromptEdit_(tema, edad) {
-  return 'TEMÁTICA: ' + tema + '\n' +
-    'EDAD: ' + (edad ? edad : 'no indicada (tomalo como 4 a 6 años)') + '\n\n' +
-    'Editá la imagen adjunta (fondo de invitación de cumpleaños, vertical 1080×1920, 9:16). Devolvé una sola imagen del mismo tamaño y con la misma composición.\n\n' +
-    'QUÉ NO SE TOCA (mismo lugar, mismo tamaño, misma forma):\n' +
-    '- ' + invArriba_() + '\n' +
-    '- El aro redondo de la foto en el centro, la placa del nombre debajo, la pastilla de la edad, la tarjeta de 3 columnas (íconos de calendario, reloj y ubicación) y el cartel "¡No faltes!" abajo.\n' +
-    '- Esas piezas tienen que quedar VACÍAS: sin nombre, sin número, sin fecha, sin hora, sin dirección. Encima se escribe después.\n' +
-    '- No pongas nada importante detrás o encima de esas piezas: lo que quede ahí se tapa. Lo lindo de la temática va en los costados, en el cielo y en el fondo.\n\n' +
-    'QUÉ SE CAMBIA:\n' +
-    '- El paisaje, el cielo, las decoraciones de los costados y los personajes de los costados: todo con la TEMÁTICA.\n' +
-    '- Podés cambiar los colores del aro, la placa, la pastilla y la tarjeta para que combinen con la temática, sin moverlos ni cambiarles la forma.\n\n' +
-    'DERECHOS (obligatorio):\n' +
-    '- Si la temática es un personaje, película, serie, marca, club o persona real (Spiderman, Mickey, Cenicienta, Messi, etc.), NO lo dibujes ni copies su cara, traje, logo, escudo, símbolos, frases .\n' +
-    '- Tomá solo la idea general (colores, ambiente, objetos comunes de ese mundo) y creá personajes similares y elementos parecidos, la tematica es la referencia. Ejemplos: superhéroes → nenes con capa y antifaz inventados y una ciudad de noche; princesas → castillo, coronas y vestidos inventados; fútbol → pelota, arco, estadio y camisetas sin escudos ni números de jugadores reales.\n' +
-    '- No escribas en la imagen nombres de personajes, marcas ni ningún otro texto.\n\n' +
-    'SEGÚN LA EDAD:\n' +
-    '- 1 a 3 años: muy tierno, formas redondas, colores pastel, animalitos o personajes bebés, pocas cosas.\n' +
-    '- 4 a 6 años: colorido y alegre, personajes simpáticos, más elementos.\n' +
-    '- 7 a 9 años: más acción y aventura, colores fuertes, menos aniñado.\n' +
-    '- 10 a 12 años: estilo más grande, dinámico y moderno, nada de bebés ni pastel, que no les dé vergüenza mandarla.\n\n' +
-    'Estilo: ilustración 3D tipo animación, brillante, prolija, con buena luz y profundidad. Alta calidad, sin marcas de agua.';
+  return `
+TEMÁTICA: ${tema}
+EDAD: ${edad || '4 a 6 años'}
+
+TAREA: EDICIÓN DE IMAGEN EXISTENTE.
+
+Usá la imagen adjunta como plantilla obligatoria.
+No diseñes una invitación nueva. Transformá únicamente su ambientación.
+
+FORMATO:
+Conservar exactamente las dimensiones, orientación vertical,
+proporciones y composición de la imagen original.
+
+REGLA PRINCIPAL: CONSERVAR LA ESTRUCTURA.
+
+Hay elementos que deben permanecer idénticos:
+- Logo PLANETA NIÑOS, marciano verde y nube.
+- Cartel ¡ESTÁS INVITADO!
+- Aro circular central.
+- Placa del nombre.
+- Pastilla de edad.
+- Tarjeta de tres columnas.
+- Íconos originales de calendario, reloj y ubicación.
+- Cartel ¡No faltes!
+
+No modificar sus posiciones, dimensiones, geometría,
+diseño, textos originales ni distribución.
+
+ESPACIOS OBLIGATORIAMENTE VACÍOS:
+
+1. Interior del aro fotográfico:
+Completamente blanco, limpio y vacío.
+SIN fotografías, cámaras, íconos, ilustraciones ni textos.
+
+2. Placa del nombre:
+Interior completamente blanco y vacío.
+SIN nombres ni letras.
+
+3. Pastilla de edad:
+Interior vacío.
+SIN números ni textos.
+
+4. Tarjeta de información:
+Conservar únicamente los tres íconos originales.
+Dejar las tres columnas sin ningún texto, número,
+fecha, horario, dirección ni información.
+
+No inventar contenido para completar espacios vacíos.
+No agregar textos explicativos, etiquetas ni indicaciones.
+
+AMBIENTACIÓN TEMÁTICA:
+
+Transformar por completo:
+- El paisaje.
+- El cielo.
+- La arquitectura.
+- Las decoraciones laterales.
+- Los personajes de ambos costados.
+- Los elementos secundarios y el suelo.
+
+La temática debe ser inmediatamente reconocible
+por su universo visual, colores, escenarios y ambientación.
+
+Crear personajes originales. Si la temática pertenece
+a una franquicia protegida, NO reproducir personajes,
+rostros, trajes identificables, emblemas, logotipos
+ni diseños característicos protegidos.
+
+Utilizar referencias conceptuales generales,
+sin copiar elementos distintivos de la franquicia.
+
+UBICACIÓN DE LOS ELEMENTOS:
+
+Toda la decoración temática debe concentrarse
+en los laterales, esquinas, cielo y fondo.
+
+No colocar objetos importantes detrás de las placas.
+No superponer personajes sobre los elementos centrales.
+No tapar el logo ni los carteles originales.
+
+Los personajes laterales deben ser grandes,
+bien visibles, expresivos y acordes a la edad.
+
+DIRECCIÓN ARTÍSTICA:
+
+Ilustración 3D de animación familiar premium.
+Modelados tridimensionales de alta calidad.
+Materiales brillantes y volumétricos.
+Iluminación cinematográfica.
+Colores intensos y armoniosos.
+Personajes expresivos y bien proporcionados.
+Escenario con profundidad y riqueza de detalles.
+
+Adaptar el diseño a la edad:
+- 1 a 3: tierno, redondeado y sencillo.
+- 4 a 6: alegre, colorido y simpático.
+- 7 a 9: aventura, acción y colores fuertes.
+- 10 a 12: moderno, dinámico y menos infantil.
+
+RESULTADO:
+
+Una sola imagen final.
+Misma composición y dimensiones que el original.
+No agregar textos nuevos.
+No rellenar los espacios vacíos.
+No agregar marcas de agua.
+
+PRIORIDAD ABSOLUTA:
+Conservar la plantilla original y transformar
+solamente el universo visual que la rodea.
+`;
 }
 /** invIAEmpezar {codigo, tematica} (POST) → arranca el fondo en segundo plano. */
 function invEmpezar_(p) {
