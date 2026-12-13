@@ -133,8 +133,8 @@ function invPromptEdit_(tema, edad) {
     '- El paisaje, el cielo, las decoraciones de los costados y los personajes de los costados: todo con la TEMÁTICA.\n' +
     '- Podés cambiar los colores del aro, la placa, la pastilla y la tarjeta para que combinen con la temática, sin moverlos ni cambiarles la forma.\n\n' +
     'DERECHOS (obligatorio):\n' +
-    '- Si la temática es un personaje, película, serie, marca, club o persona real (Spiderman, Mickey, Cenicienta, Messi, etc.), NO lo dibujes ni copies su cara, traje, logo, escudo, símbolos, frases ni su estilo de dibujo.\n' +
-    '- Tomá solo la idea general (colores, ambiente, objetos comunes de ese mundo) y creá personajes y elementos 100 % originales. Ejemplos: superhéroes → nenes con capa y antifaz inventados y una ciudad de noche; princesas → castillo, coronas y vestidos inventados; fútbol → pelota, arco, estadio y camisetas sin escudos ni números de jugadores reales.\n' +
+    '- Si la temática es un personaje, película, serie, marca, club o persona real (Spiderman, Mickey, Cenicienta, Messi, etc.), NO lo dibujes ni copies su cara, traje, logo, escudo, símbolos, frases .\n' +
+    '- Tomá solo la idea general (colores, ambiente, objetos comunes de ese mundo) y creá personajes similares y elementos parecidos, la tematica es la referencia. Ejemplos: superhéroes → nenes con capa y antifaz inventados y una ciudad de noche; princesas → castillo, coronas y vestidos inventados; fútbol → pelota, arco, estadio y camisetas sin escudos ni números de jugadores reales.\n' +
     '- No escribas en la imagen nombres de personajes, marcas ni ningún otro texto.\n\n' +
     'SEGÚN LA EDAD:\n' +
     '- 1 a 3 años: muy tierno, formas redondas, colores pastel, animalitos o personajes bebés, pocas cosas.\n' +
