@@ -15,6 +15,10 @@ var INV_MODELO_TXT = 'gpt-6.2-astra', INV_MODELO_IMG = 'gpt-image-2.5-sunburst',
 var INV_MAX_MIN = 20;          // pedidos por minuto por salón (revisar y empezar; preguntar el estado no cuenta)
 var INV_JOB_MAX_MS = 20 * 60 * 1000;   // un pedido que no terminó en 20 minutos se da por caído
 var INV_CONFIRMADAS = { confirmada: 1, saldada: 1 };
+/* Modo «invitación entera»: si el salón tiene imagen base (propiedad INVIABASE:<cliente> = dirección de la imagen de su invitación,
+   con logo, aro, placas y tarjeta), la IA la EDITA: deja todo en su lugar y cambia fondo, personajes, adornos y colores a la temática.
+   Sale en 1152×2048 (9:16, igual que la invitación). Sin imagen base: solo el fondo (1024×1536), como antes. */
+function invBase_() { return PropertiesService.getScriptProperties().getProperty('INVIABASE:' + RV_CTX.id) || ''; }
 
 /* ── créditos ── */
 function invSaldo_(cl) { return Math.max(0, parseInt(PropertiesService.getScriptProperties().getProperty('INVIA:' + cl) || '0', 10) || 0); }
@@ -82,7 +86,7 @@ function invMotivo_(r) {
 /** invIARevisar {codigo} → datos de la reserva, si puede generar, por qué no, y el fondo si ya se hizo. */
 function invRevisar_(p) {
   invFreno_();
-  var cod = normCodigo_(p.codigo), r = invReserva_(cod), o = { codigo: cod, reserva: invDatos_(r), puede: false, motivo: '', mensaje: '', estado: '', fondo: null, tematica: '' };
+  var cod = normCodigo_(p.codigo), r = invReserva_(cod), o = { codigo: cod, reserva: invDatos_(r), puede: false, motivo: '', mensaje: '', estado: '', fondo: null, tematica: '', entera: !!invBase_() };
   var u = invUsado_(cod);
   if (u) { o.motivo = 'usado'; o.estado = 'lista'; o.tematica = u.tematica; o.fondo = invFondo_(u.archivo); o.mensaje = 'Esta reserva ya tiene su fondo con IA.'; return o; }
   var j = invJob_(cod);
@@ -90,6 +94,7 @@ function invRevisar_(p) {
   var m = invMotivo_(r); if (m) { o.motivo = m.motivo; o.mensaje = m.mensaje; return o; }
   o.puede = true; return o;
 }
+
 function invPrompt_(tema, edad) {
   return 'TEMÁTICA: ' + tema + '\nEDAD: ' + (edad ? edad + ' años' : 'no indicada (tomalo como 4 a 6 años)') + '\n\n' +
     'Creá una ilustración de fondo para una invitación de cumpleaños infantil, vertical, 1024×1536.\n\n' +
@@ -109,6 +114,16 @@ function invPrompt_(tema, edad) {
     '- 10 a 12 años: estilo más grande, dinámico y moderno, nada de bebés ni pastel.\n\n' +
     'Estilo: ilustración 3D tipo animación, brillante, prolija, con buena luz y profundidad. Alta calidad, sin marcas de agua.';
 }
+function invPromptEdit_(tema, edad) {
+  return 'Esta imagen es la invitación de cumpleaños del salón. Cambiala a la TEMÁTICA: ' + tema + ' (EDAD: ' + (edad ? edad + ' años' : 'no indicada, tomalo como 4 a 6 años') + ').\n\n' +
+    'NO SE MUEVE NADA (obligatorio): dejá EXACTAMENTE en el mismo lugar, con el mismo tamaño y la misma forma, el logo del salón (mismo texto, mismas letras y mismo dibujo), ' +
+    'los carteles con texto (por ejemplo «¡ESTÁS INVITADO!» y «¡No faltes!», con el mismo texto), el aro grande de la foto, la placa del nombre, la pastilla de la edad y la tarjeta de los datos con sus casilleros e íconos. ' +
+    'Los interiores del aro, de la placa, de la pastilla y de los casilleros quedan VACÍOS y lisos (ahí se escribe después). No agregues ningún otro texto, letra ni número.\n\n' +
+    'LO QUE CAMBIA: el fondo, el paisaje, los personajes de los costados y los adornos, que pasan a ser de la temática; y los colores de los bordes del aro, de la placa, de la pastilla, de la tarjeta y de los carteles pueden cambiar para combinar con la temática (pero no su forma ni su lugar).\n\n' +
+    'DERECHOS (obligatorio): si la temática es un personaje, película, serie, marca, club o persona real, NO lo dibujes ni copies su cara, traje, logo, escudo, símbolos, frases ni su estilo de dibujo. Tomá solo la idea general (colores, ambiente, objetos comunes de ese mundo) y creá personajes y elementos 100 % originales.\n\n' +
+    'SEGÚN LA EDAD: 1 a 3 años muy tierno, formas redondas y colores pastel; 4 a 6 colorido y alegre; 7 a 9 más acción y aventura, colores fuertes; 10 a 12 más grande, dinámico y moderno, nada de bebés ni pastel.\n\n' +
+    'Estilo: el mismo de la imagen (3D tipo animación, brillante, prolijo). Sin marcas de agua.';
+}
 /** invIAEmpezar {codigo, tematica} (POST) → arranca el fondo en segundo plano. */
 function invEmpezar_(p) {
   invFreno_();
@@ -120,15 +135,27 @@ function invEmpezar_(p) {
     if (invUsado_(cod)) throw err_('USADO', 'Esta reserva ya tiene su fondo con IA.');
     if (invJob_(cod)) return { codigo: cod, estado: 'en_proceso' };
     var m = invMotivo_(r); if (m) throw err_(m.motivo === 'sin_creditos' ? 'SIN_CREDITOS' : 'NO_CONFIRMADA', m.mensaje);
-    var body = { model: INV_MODELO_TXT, background: true, store: true,
-      input: [{ role: 'developer', content: 'Generá UNA sola imagen con la herramienta de imágenes, siguiendo al pie de la letra el pedido. No respondas con texto.' }, { role: 'user', content: invPrompt_(tema, Number(r.ninoEdad) || 0) }],
-      tools: [{ type: 'image_generation', model: INV_MODELO_IMG, size: '1024x1536', quality: INV_CALIDAD, output_format: 'jpeg', output_compression: 88 }],
-      tool_choice: { type: 'image_generation' } };
+    var edad = Number(r.ninoEdad) || 0, base = invBase_(), body;
+    var dev = { role: 'developer', content: 'Generá UNA sola imagen con la herramienta de imágenes, siguiendo al pie de la letra el pedido. No respondas con texto.' };
+    if (base) {   // invitación entera: la IA edita la imagen base del salón
+      var bi = UrlFetchApp.fetch(base, { muteHttpExceptions: true });
+      if (bi.getResponseCode() !== 200) throw err_('TEMATICA', 'Esa temática no se pudo hacer. Probá con otra.');
+      var bb = bi.getBlob();
+      body = { model: INV_MODELO_TXT, background: true, store: true,
+        input: [dev, { role: 'user', content: [{ type: 'input_text', text: invPromptEdit_(tema, edad) }, { type: 'input_image', image_url: 'data:' + (bb.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(bb.getBytes()) }] }],
+        tools: [{ type: 'image_generation', model: INV_MODELO_IMG, size: '1152x2048', quality: INV_CALIDAD, output_format: 'jpeg', output_compression: 88, action: 'edit' }],
+        tool_choice: { type: 'image_generation' } };
+    } else {      // solo el fondo
+      body = { model: INV_MODELO_TXT, background: true, store: true,
+        input: [dev, { role: 'user', content: invPrompt_(tema, edad) }],
+        tools: [{ type: 'image_generation', model: INV_MODELO_IMG, size: '1024x1536', quality: INV_CALIDAD, output_format: 'jpeg', output_compression: 88 }],
+        tool_choice: { type: 'image_generation' } };
+    }
     var res = UrlFetchApp.fetch('https://api.openai.com/v1/responses', { method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + iaKey_() }, payload: JSON.stringify(body), muteHttpExceptions: true });
     var j = {}; try { j = JSON.parse(res.getContentText()); } catch (e) {}
     if (res.getResponseCode() >= 300 || !j.id) { console.warn('invIA empezar ' + RV_CTX.id + ' ' + res.getResponseCode() + ' ' + String(res.getContentText()).slice(0, 300)); throw err_('TEMATICA', 'Esa temática no se pudo hacer. Probá con otra.'); }
-    PropertiesService.getScriptProperties().setProperty(invJobClave_(cod), JSON.stringify({ resp: j.id, tema: tema, t: Date.now() }));
-    return { codigo: cod, estado: 'en_proceso' };
+    PropertiesService.getScriptProperties().setProperty(invJobClave_(cod), JSON.stringify({ resp: j.id, tema: tema, t: Date.now(), entera: !!base }));
+    return { codigo: cod, estado: 'en_proceso', entera: !!base };
   } finally { lk.releaseLock(); }
 }
 /** invIAEstado {codigo} → «en_proceso», «lista» (con el fondo) o «fallo» (con el mensaje). Al quedar lista descuenta 1 crédito y marca el código. */
