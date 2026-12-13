@@ -114,15 +114,34 @@ function invPrompt_(tema, edad) {
     '- 10 a 12 años: estilo más grande, dinámico y moderno, nada de bebés ni pastel.\n\n' +
     'Estilo: ilustración 3D tipo animación, brillante, prolija, con buena luz y profundidad. Alta calidad, sin marcas de agua.';
 }
+/* Prompt de «invitación entera» (el que Ronaldo probó en ChatGPT). La línea de «Arriba» es propia de cada salón:
+   propiedad INVIAARRIBA:<cliente>; si no tiene, va una general. */
+function invArriba_() {
+  return PropertiesService.getScriptProperties().getProperty('INVIAARRIBA:' + RV_CTX.id) ||
+    'Arriba: el logo del salón y el cartel de bienvenida (por ejemplo "¡ESTÁS INVITADO!"). Idénticos, sin redibujarlos.';
+}
 function invPromptEdit_(tema, edad) {
-  return 'Esta imagen es la invitación de cumpleaños del salón. Cambiala a la TEMÁTICA: ' + tema + ' (EDAD: ' + (edad ? edad + ' años' : 'no indicada, tomalo como 4 a 6 años') + ').\n\n' +
-    'NO SE MUEVE NADA (obligatorio): dejá EXACTAMENTE en el mismo lugar, con el mismo tamaño y la misma forma, el logo del salón (mismo texto, mismas letras y mismo dibujo), ' +
-    'los carteles con texto (por ejemplo «¡ESTÁS INVITADO!» y «¡No faltes!», con el mismo texto), el aro grande de la foto, la placa del nombre, la pastilla de la edad y la tarjeta de los datos con sus casilleros e íconos. ' +
-    'Los interiores del aro, de la placa, de la pastilla y de los casilleros quedan VACÍOS y lisos (ahí se escribe después). No agregues ningún otro texto, letra ni número.\n\n' +
-    'LO QUE CAMBIA: el fondo, el paisaje, los personajes de los costados y los adornos, que pasan a ser de la temática; y los colores de los bordes del aro, de la placa, de la pastilla, de la tarjeta y de los carteles pueden cambiar para combinar con la temática (pero no su forma ni su lugar).\n\n' +
-    'DERECHOS (obligatorio): si la temática es un personaje, película, serie, marca, club o persona real, NO lo dibujes ni copies su cara, traje, logo, escudo, símbolos, frases ni su estilo de dibujo. Tomá solo la idea general (colores, ambiente, objetos comunes de ese mundo) y creá personajes y elementos 100 % originales.\n\n' +
-    'SEGÚN LA EDAD: 1 a 3 años muy tierno, formas redondas y colores pastel; 4 a 6 colorido y alegre; 7 a 9 más acción y aventura, colores fuertes; 10 a 12 más grande, dinámico y moderno, nada de bebés ni pastel.\n\n' +
-    'Estilo: el mismo de la imagen (3D tipo animación, brillante, prolijo). Sin marcas de agua.';
+  return 'TEMÁTICA: ' + tema + '\n' +
+    'EDAD: ' + (edad ? edad : 'no indicada (tomalo como 4 a 6 años)') + '\n\n' +
+    'Editá la imagen adjunta (fondo de invitación de cumpleaños, vertical 1080×1920, 9:16). Devolvé una sola imagen del mismo tamaño y con la misma composición.\n\n' +
+    'QUÉ NO SE TOCA (mismo lugar, mismo tamaño, misma forma):\n' +
+    '- ' + invArriba_() + '\n' +
+    '- El aro redondo de la foto en el centro, la placa del nombre debajo, la pastilla de la edad, la tarjeta de 3 columnas (íconos de calendario, reloj y ubicación) y el cartel "¡No faltes!" abajo.\n' +
+    '- Esas piezas tienen que quedar VACÍAS: sin nombre, sin número, sin fecha, sin hora, sin dirección. Encima se escribe después.\n' +
+    '- No pongas nada importante detrás o encima de esas piezas: lo que quede ahí se tapa. Lo lindo de la temática va en los costados, en el cielo y en el fondo.\n\n' +
+    'QUÉ SE CAMBIA:\n' +
+    '- El paisaje, el cielo, las decoraciones de los costados y los personajes de los costados: todo con la TEMÁTICA.\n' +
+    '- Podés cambiar los colores del aro, la placa, la pastilla y la tarjeta para que combinen con la temática, sin moverlos ni cambiarles la forma.\n\n' +
+    'DERECHOS (obligatorio):\n' +
+    '- Si la temática es un personaje, película, serie, marca, club o persona real (Spiderman, Mickey, Cenicienta, Messi, etc.), NO lo dibujes ni copies su cara, traje, logo, escudo, símbolos, frases ni su estilo de dibujo.\n' +
+    '- Tomá solo la idea general (colores, ambiente, objetos comunes de ese mundo) y creá personajes y elementos 100 % originales. Ejemplos: superhéroes → nenes con capa y antifaz inventados y una ciudad de noche; princesas → castillo, coronas y vestidos inventados; fútbol → pelota, arco, estadio y camisetas sin escudos ni números de jugadores reales.\n' +
+    '- No escribas en la imagen nombres de personajes, marcas ni ningún otro texto.\n\n' +
+    'SEGÚN LA EDAD:\n' +
+    '- 1 a 3 años: muy tierno, formas redondas, colores pastel, animalitos o personajes bebés, pocas cosas.\n' +
+    '- 4 a 6 años: colorido y alegre, personajes simpáticos, más elementos.\n' +
+    '- 7 a 9 años: más acción y aventura, colores fuertes, menos aniñado.\n' +
+    '- 10 a 12 años: estilo más grande, dinámico y moderno, nada de bebés ni pastel, que no les dé vergüenza mandarla.\n\n' +
+    'Estilo: ilustración 3D tipo animación, brillante, prolija, con buena luz y profundidad. Alta calidad, sin marcas de agua.';
 }
 /** invIAEmpezar {codigo, tematica} (POST) → arranca el fondo en segundo plano. */
 function invEmpezar_(p) {
