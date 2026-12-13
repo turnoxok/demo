@@ -52,7 +52,7 @@ Ante un problema de lentitud o peso: pensar qué haría un especialista en 3D y 
 
 ## Lo descartado
 - El autoservicio (que el salón arme y active su web solo).
-- Los fondos con IA y los «Bocetos» viejos (los reemplazó el Diseñador IA).
+- Los fondos de la web con IA y los «Bocetos» viejos (los reemplazó el Diseñador IA). Ojo: los fondos IA de las invitaciones (13/12) son otra cosa y sí van.
 
 ## Dónde vive cada cosa (para Claude)
 - Se publica con GitHub Pages desde `main` (dominio `demo.tuweeb.com`, archivo CNAME).
@@ -83,6 +83,8 @@ Ante un problema de lentitud o peso: pensar qué haría un especialista en 3D y 
   - Galería y planes muestran el logo del salón (imagen con `data-logo`).
 - 09/12: panel de las demos: abre siempre en el Inicio (botonera) con «Mi web» primero, destacado con el color de la marca («Mirá cuánto sale tu web»); «Ver mi página» (antes «Volver al sitio») sin encimarse con el reloj; si la sesión guardada no vale, vuelve a entrar sola sin avisos (en los clientes sigue igual).
 - 09/12: invitación nueva (la de Atípico, en general): piezas con volumen y fondo de confites dibujados con los colores de cada demo o cliente; el logo es el de la ficha. En las demos el video sigue apagado; en la web de un cliente nuevo está habilitado.
+
+- 13/12: invitaciones con fondo IA y créditos prepagos (`fabrica/InvIA.gs`). Créditos por salón en la propiedad INVIA:<cliente>, historial en la pestaña «Invitaciones IA» de su planilla (aparece al usarse). En el admin, ficha de cada cliente → «Créditos de invitaciones IA» (saldo, «Sumar créditos», historial) y en la lista «IA sin créditos» si quedó en 0. Acciones públicas con cl=cliente: invIARevisar, invIAEmpezar (POST), invIAEstado. Usa la clave del Diseñador IA, modelo gpt-image-2.5-sunburst, 1024×1536, calidad alta, JPG (~45 s). Solo reservas confirmadas o saldadas; un código = un fondo; se descuenta solo si salió bien; freno de 20 pedidos por minuto por salón y de 40 códigos equivocados. Imágenes en Drive (tuweeb-invitaciones-ia). La pantalla de la invitación la arma cada cliente (primero Planeta Niños).
 
 ## Al terminar algo
 Si se decidió algo, se corrigió un error o algo quedó andando, se actualiza esta hoja en el momento y se le avisa a Ronaldo en una línea.

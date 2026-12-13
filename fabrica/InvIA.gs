@@ -1,0 +1,178 @@
+/* ═══════ INVITACIONES CON FONDO HECHO POR IA · créditos prepagos por salón ═══════
+   - Sin temática la invitación es gratis y no pasa por acá.
+   - Con temática: los padres ponen el código de su reserva (el de «Mi reserva») y una temática; la IA hace SOLO el fondo
+     (sin logo, aro, placas, tarjeta ni textos: eso lo pone la invitación encima, siempre en el mismo lugar).
+   - Cada salón tiene créditos (propiedad INVIA:<cliente>); cada fondo que sale bien descuenta 1. Los carga Ronaldo a mano desde el admin.
+   - Historial en la pestaña «Invitaciones IA» de la planilla del salón (aparece recién cuando se usa).
+   - Un código = un solo fondo. Si vuelven con el mismo código, ven el que ya se hizo (sin gastar).
+   - La generación va en segundo plano (como el Diseñador IA): la invitación pregunta cada pocos segundos.
+   - El crédito se descuenta y el código se marca usado SOLO cuando el fondo salió bien. Si falla o OpenAI rechaza la temática, no se gasta nada.
+   - La clave de OpenAI es la misma del Diseñador IA (openaiKey) y nunca sale de la fábrica. */
+var INV_CAB = ['fecha', 'tipo', 'cant', 'codigo', 'tematica', 'archivo', 'saldo', 'quien'];
+var INV_HOJA = 'Invitaciones IA';
+var INV_CARP = (String(CARPETA).indexOf('PRUEBA') === 0 ? 'PRUEBA - ' : '') + 'tuweeb-invitaciones-ia';
+var INV_MODELO_TXT = 'gpt-6.2-astra', INV_MODELO_IMG = 'gpt-image-2.5-sunburst', INV_CALIDAD = 'high';
+var INV_MAX_MIN = 20;          // pedidos por minuto por salón (revisar y empezar; preguntar el estado no cuenta)
+var INV_JOB_MAX_MS = 20 * 60 * 1000;   // un pedido que no terminó en 20 minutos se da por caído
+var INV_CONFIRMADAS = { confirmada: 1, saldada: 1 };
+
+/* ── créditos ── */
+function invSaldo_(cl) { return Math.max(0, parseInt(PropertiesService.getScriptProperties().getProperty('INVIA:' + cl) || '0', 10) || 0); }
+function invSaldoPoner_(cl, n) { PropertiesService.getScriptProperties().setProperty('INVIA:' + cl, String(Math.max(0, n | 0))); }
+function invHoja_(crear) {
+  var ss = SpreadsheetApp.openById(RV_CTX.sheetId), s = ss.getSheetByName(INV_HOJA);
+  if (!s && crear) {
+    s = ss.insertSheet(INV_HOJA); s.getRange(1, 1, 1, INV_CAB.length).setValues([INV_CAB]); s.setFrozenRows(1);
+    s.getRange(2, 1, Math.max(1, s.getMaxRows() - 1), INV_CAB.length).setNumberFormat('@');
+  }
+  return s;
+}
+function invFilas_() {
+  var s = invHoja_(false); if (!s || s.getLastRow() < 2) return [];
+  return s.getRange(2, 1, s.getLastRow() - 1, INV_CAB.length).getValues().map(function (r) {
+    return { fecha: r[0] instanceof Date ? r[0].toISOString() : String(r[0] || ''), tipo: String(r[1] || ''), cant: Number(r[2]) || 0, codigo: String(r[3] || ''), tematica: String(r[4] || ''), archivo: String(r[5] || ''), saldo: Number(r[6]) || 0, quien: String(r[7] || '') };
+  }).filter(function (o) { return o.tipo; });
+}
+function invAnotar_(tipo, cant, codigo, tematica, archivo, saldo, quien) {
+  invHoja_(true).appendRow([new Date().toISOString(), tipo, String(cant), codigo || '', tematica || '', archivo || '', String(saldo), quien || '']);
+}
+/** Código ya usado (con su fondo hecho) */
+function invUsado_(cod) { return invFilas_().filter(function (f) { return f.tipo === 'fondo' && f.codigo === cod; })[0] || null; }
+
+/* ── pedidos en curso (uno por código) ── */
+function invJobClave_(cod) { return 'INVIAJ:' + RV_CTX.id + ':' + cod; }
+function invJob_(cod) {
+  var v = PropertiesService.getScriptProperties().getProperty(invJobClave_(cod)); if (!v) return null;
+  try { var j = JSON.parse(v); if (Date.now() - j.t > INV_JOB_MAX_MS) { PropertiesService.getScriptProperties().deleteProperty(invJobClave_(cod)); return null; } return j; } catch (e) { return null; }
+}
+function invJobsEnCurso_() {
+  var o = PropertiesService.getScriptProperties().getProperties(), pre = 'INVIAJ:' + RV_CTX.id + ':', n = 0;
+  Object.keys(o).forEach(function (k) { if (k.indexOf(pre) !== 0) return; try { if (Date.now() - JSON.parse(o[k]).t <= INV_JOB_MAX_MS) n++; } catch (e) {} });
+  return n;
+}
+
+/* ── límite de intentos ── */
+function invFreno_() {
+  var c = CacheService.getScriptCache(), k = 'invrl:' + RV_CTX.id + ':' + Math.floor(Date.now() / 60000), n = Number(c.get(k) || 0);
+  if (n >= INV_MAX_MIN) throw err_('DEMASIADOS_INTENTOS', 'Hubo demasiados intentos. Probá de nuevo en un minuto.');
+  c.put(k, String(n + 1), 120);
+  if (Number(rvCache_().get('cf') || 0) >= 40) throw err_('DEMASIADOS_INTENTOS', 'Hubo demasiados intentos. Probá de nuevo en unos minutos.');
+}
+function invReserva_(cod) {
+  if (!cod || cod.length < 4) throw err_('NO_ENCONTRADA', 'No encontramos esa reserva. Revisá el código.');
+  var r = leer_('Reservas').filter(function (x) { return x.codigo === cod; })[0] || null;
+  if (!r) { var c = rvCache_(); c.put('cf', String(Number(c.get('cf') || 0) + 1), 900); throw err_('NO_ENCONTRADA', 'No encontramos esa reserva. Revisá el código.'); }
+  if (r.estado === 'pendiente' && r.venceEn && Date.parse(r.venceEn) <= ahora_()) r.estado = 'vencida';
+  return r;
+}
+function invDatos_(r) {
+  return { nombre: String(r.ninoNombre || '').trim(), edad: Number(r.ninoEdad) || 0, fecha: r.fecha || '', inicio: r.inicio || '', fin: r.fin || '', estado: r.estado || '' };
+}
+function invFondo_(archivoId) {
+  try { var b = DriveApp.getFileById(archivoId).getBlob(); return 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes()); } catch (e) { return null; }
+}
+/** Por qué no puede generar (vacío = puede) */
+function invMotivo_(r) {
+  if (!INV_CONFIRMADAS[r.estado]) return { motivo: 'no_confirmada', mensaje: 'Tu reserva todavía no está confirmada por el salón.' };
+  if (invSaldo_(RV_CTX.id) - invJobsEnCurso_() <= 0) return { motivo: 'sin_creditos', mensaje: 'Por ahora no se pueden crear invitaciones con IA. Consultá con el salón.' };
+  return null;
+}
+
+/* ── acciones públicas (con cl=cliente) ── */
+/** invIARevisar {codigo} → datos de la reserva, si puede generar, por qué no, y el fondo si ya se hizo. */
+function invRevisar_(p) {
+  invFreno_();
+  var cod = normCodigo_(p.codigo), r = invReserva_(cod), o = { codigo: cod, reserva: invDatos_(r), puede: false, motivo: '', mensaje: '', estado: '', fondo: null, tematica: '' };
+  var u = invUsado_(cod);
+  if (u) { o.motivo = 'usado'; o.estado = 'lista'; o.tematica = u.tematica; o.fondo = invFondo_(u.archivo); o.mensaje = 'Esta reserva ya tiene su fondo con IA.'; return o; }
+  var j = invJob_(cod);
+  if (j) { o.motivo = 'en_proceso'; o.estado = 'en_proceso'; o.tematica = j.tema; o.mensaje = 'Tu fondo se está haciendo.'; return o; }
+  var m = invMotivo_(r); if (m) { o.motivo = m.motivo; o.mensaje = m.mensaje; return o; }
+  o.puede = true; return o;
+}
+function invPrompt_(tema, edad) {
+  return 'TEMÁTICA: ' + tema + '\nEDAD: ' + (edad ? edad + ' años' : 'no indicada (tomalo como 4 a 6 años)') + '\n\n' +
+    'Creá una ilustración de fondo para una invitación de cumpleaños infantil, vertical, 1024×1536.\n\n' +
+    'COMPOSICIÓN (obligatoria, porque encima se ponen piezas fijas):\n' +
+    '- Es SOLO un fondo: sin carteles, sin marcos, sin placas, sin círculos, sin tarjetas y sin ningún texto, letra ni número.\n' +
+    '- Franja de arriba (el 25 % superior): cielo o ambiente suave y sin personajes, porque ahí va el logo del salón.\n' +
+    '- Columna central (el 60 % del ancho del medio, de arriba abajo): despejada y suave, sin personajes ni objetos importantes, porque ahí van la foto, el nombre, la edad y los datos.\n' +
+    '- La temática se luce en los costados (izquierda y derecha), abajo en las esquinas y en el paisaje del fondo.\n' +
+    '- Si hay personajes, que sean 1 o 2 a cada costado, de cuerpo entero o de la cintura para arriba, mirando hacia el centro con alegría.\n\n' +
+    'DERECHOS (obligatorio):\n' +
+    '- Si la temática es un personaje, película, serie, marca, club o persona real, NO lo dibujes ni copies su cara, traje, logo, escudo, símbolos, frases ni su estilo de dibujo.\n' +
+    '- Tomá solo la idea general (colores, ambiente, objetos comunes de ese mundo) y creá personajes y elementos 100 % originales.\n\n' +
+    'SEGÚN LA EDAD:\n' +
+    '- 1 a 3 años: muy tierno, formas redondas, colores pastel, animalitos o personajes bebés, pocas cosas.\n' +
+    '- 4 a 6 años: colorido y alegre, personajes simpáticos, más elementos.\n' +
+    '- 7 a 9 años: más acción y aventura, colores fuertes, menos aniñado.\n' +
+    '- 10 a 12 años: estilo más grande, dinámico y moderno, nada de bebés ni pastel.\n\n' +
+    'Estilo: ilustración 3D tipo animación, brillante, prolija, con buena luz y profundidad. Alta calidad, sin marcas de agua.';
+}
+/** invIAEmpezar {codigo, tematica} (POST) → arranca el fondo en segundo plano. */
+function invEmpezar_(p) {
+  invFreno_();
+  var cod = normCodigo_(p.codigo), tema = String(p.tematica || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (tema.length < 2) throw err_('DATO_INVALIDO', 'Escribí una temática (por ejemplo: princesas, superhéroes, fútbol).');
+  var lk = LockService.getScriptLock(); lk.waitLock(20000);
+  try {
+    var r = invReserva_(cod);
+    if (invUsado_(cod)) throw err_('USADO', 'Esta reserva ya tiene su fondo con IA.');
+    if (invJob_(cod)) return { codigo: cod, estado: 'en_proceso' };
+    var m = invMotivo_(r); if (m) throw err_(m.motivo === 'sin_creditos' ? 'SIN_CREDITOS' : 'NO_CONFIRMADA', m.mensaje);
+    var body = { model: INV_MODELO_TXT, background: true, store: true,
+      input: [{ role: 'developer', content: 'Generá UNA sola imagen con la herramienta de imágenes, siguiendo al pie de la letra el pedido. No respondas con texto.' }, { role: 'user', content: invPrompt_(tema, Number(r.ninoEdad) || 0) }],
+      tools: [{ type: 'image_generation', model: INV_MODELO_IMG, size: '1024x1536', quality: INV_CALIDAD, output_format: 'jpeg', output_compression: 88 }],
+      tool_choice: { type: 'image_generation' } };
+    var res = UrlFetchApp.fetch('https://api.openai.com/v1/responses', { method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + iaKey_() }, payload: JSON.stringify(body), muteHttpExceptions: true });
+    var j = {}; try { j = JSON.parse(res.getContentText()); } catch (e) {}
+    if (res.getResponseCode() >= 300 || !j.id) { console.warn('invIA empezar ' + RV_CTX.id + ' ' + res.getResponseCode() + ' ' + String(res.getContentText()).slice(0, 300)); throw err_('TEMATICA', 'Esa temática no se pudo hacer. Probá con otra.'); }
+    PropertiesService.getScriptProperties().setProperty(invJobClave_(cod), JSON.stringify({ resp: j.id, tema: tema, t: Date.now() }));
+    return { codigo: cod, estado: 'en_proceso' };
+  } finally { lk.releaseLock(); }
+}
+/** invIAEstado {codigo} → «en_proceso», «lista» (con el fondo) o «fallo» (con el mensaje). Al quedar lista descuenta 1 crédito y marca el código. */
+function invEstado_(p) {
+  var cod = normCodigo_(p.codigo); if (!cod) throw err_('NO_ENCONTRADA', 'No encontramos esa reserva. Revisá el código.');
+  var u = invUsado_(cod); if (u) return { codigo: cod, estado: 'lista', fondo: invFondo_(u.archivo), tematica: u.tematica };
+  var job = invJob_(cod); if (!job) return { codigo: cod, estado: 'fallo', mensaje: 'Esa temática no se pudo hacer. Probá con otra.' };
+  var res = UrlFetchApp.fetch('https://api.openai.com/v1/responses/' + job.resp, { headers: { Authorization: 'Bearer ' + iaKey_() }, muteHttpExceptions: true });
+  var j = {}; try { j = JSON.parse(res.getContentText()); } catch (e) {}
+  if (res.getResponseCode() >= 500) return { codigo: cod, estado: 'en_proceso' };   // OpenAI con problemas un momento: se vuelve a preguntar
+  if (j.status === 'queued' || j.status === 'in_progress') return { codigo: cod, estado: 'en_proceso' };
+  var img = null; (j.output || []).forEach(function (it) { if (it.type === 'image_generation_call' && it.result && !img) img = it.result; });
+  var falla = function () { PropertiesService.getScriptProperties().deleteProperty(invJobClave_(cod)); return { codigo: cod, estado: 'fallo', mensaje: 'Esa temática no se pudo hacer. Probá con otra.' }; };
+  if (res.getResponseCode() >= 300 || j.status !== 'completed' || !img) { console.warn('invIA fallo ' + RV_CTX.id + ' ' + cod + ' ' + (j.status || res.getResponseCode()) + ' ' + JSON.stringify(j.error || j.incomplete_details || '').slice(0, 200)); return falla(); }
+  var lk = LockService.getScriptLock(); lk.waitLock(20000);
+  try {
+    var u2 = invUsado_(cod); if (u2) return { codigo: cod, estado: 'lista', fondo: invFondo_(u2.archivo), tematica: u2.tematica };   // otra pestaña lo terminó justo
+    var blob = Utilities.newBlob(Utilities.base64Decode(img), 'image/jpeg', RV_CTX.id + '-' + cod + '.jpg');
+    var f = carp_(INV_CARP).createFile(blob), saldo = Math.max(0, invSaldo_(RV_CTX.id) - 1);
+    invSaldoPoner_(RV_CTX.id, saldo);
+    invAnotar_('fondo', -1, cod, job.tema, f.getId(), saldo, 'invitación');
+    PropertiesService.getScriptProperties().deleteProperty(invJobClave_(cod));
+    return { codigo: cod, estado: 'lista', fondo: 'data:image/jpeg;base64,' + img, tematica: job.tema };
+  } finally { lk.releaseLock(); }
+}
+
+/* ── admin (ficha de cada salón) ── */
+/** adminInvIA {id} → saldo e historial */
+function invAdminLeer_(b) {
+  var id = String(b.id || ''); if (!rvUsar_(id)) return { ok: true, data: { conectado: false, saldo: invSaldo_(id), historial: [] } };
+  return { ok: true, data: { conectado: true, saldo: invSaldo_(id), enCurso: invJobsEnCurso_(), historial: invFilas_().reverse().slice(0, 200) } };
+}
+/** adminInvIASumar {id, cant} → suma créditos (si tiene 5 y suma 20, queda en 25) */
+function invAdminSumar_(b) {
+  var id = String(b.id || ''), n = parseInt(b.cant, 10);
+  if (!(n >= 1 && n <= 10000)) return { ok: false, mensaje: 'Poné cuántos créditos sumar (de 1 a 10000).' };
+  if (!rvUsar_(id)) return { ok: false, mensaje: 'Este salón todavía no tiene las reservas conectadas.' };
+  var lk = LockService.getScriptLock(); lk.waitLock(20000);
+  try { var s = invSaldo_(id) + n; invSaldoPoner_(id, s); invAnotar_('carga', n, '', '', '', s, 'admin'); return { ok: true, data: { saldo: s } }; }
+  finally { lk.releaseLock(); }
+}
+/** adminInvIASaldos → {cliente: saldo} de los salones que alguna vez tuvieron créditos (para marcar los que quedaron en 0) */
+function invAdminSaldos_() {
+  var o = PropertiesService.getScriptProperties().getProperties(), m = {};
+  Object.keys(o).forEach(function (k) { if (k.indexOf('INVIA:') === 0) m[k.slice(6)] = Math.max(0, parseInt(o[k], 10) || 0); });
+  return { ok: true, data: m };
+}

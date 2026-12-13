@@ -963,6 +963,9 @@ function despachar_(p, esPost) {
   if (a === 'primeraClave') { if (!esPost) throw err_('METODO', 'Usá POST'); return primeraClave_(p); }
   if (a === 'login') { if (!esPost) throw err_('METODO', 'Usá POST'); return login_(p); }
   if (a === 'reservar') { if (!esPost) throw err_('METODO', 'Usá POST'); return reservar_(p); }
+  if (a === 'invIARevisar') return invRevisar_(p);   // invitación con fondo IA (InvIA.gs)
+  if (a === 'invIAEmpezar') { if (!esPost) throw err_('METODO', 'Usá POST'); return invEmpezar_(p); }
+  if (a === 'invIAEstado') return invEstado_(p);
   if (a.indexOf('admin.') === 0) {
     if (!esPost) throw err_('METODO', 'Usá POST');
     if (!ADMIN[a]) throw err_('ACCION_DESCONOCIDA', 'Acción desconocida');

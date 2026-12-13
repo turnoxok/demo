@@ -829,6 +829,9 @@ function admin_(b) {
   if (a === 'adminIAClave') { try { return iaClave_(b); } catch (e) { return { ok: false, mensaje: 'No pude probar la clave: ' + String(e.message || e).slice(0, 140) }; } }
   if (a === 'adminIAPedir') { try { return iaPedir_(b); } catch (e) { return { ok: false, mensaje: String(e.message || e).slice(0, 200) }; } }
   if (a === 'adminIAVer') { try { return iaVer_(b); } catch (e) { return { ok: false, mensaje: String(e.message || e).slice(0, 200) }; } }
+  if (a === 'adminInvIA') { try { return invAdminLeer_(b); } catch (e) { return { ok: false, mensaje: String(e.message || e).slice(0, 160) }; } }
+  if (a === 'adminInvIASumar') { try { return invAdminSumar_(b); } catch (e) { return { ok: false, mensaje: String(e.message || e).slice(0, 160) }; } }
+  if (a === 'adminInvIASaldos') return invAdminSaldos_();
   if (a === 'adminCambiarClave') {
     var nv = String(b.nueva || ''); if (nv.length < 10) return { ok: false, mensaje: 'La clave nueva debe tener al menos 10 caracteres.' };
     var sal = Utilities.getUuid().replace(/-/g, '').slice(0, 16);

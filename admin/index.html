@@ -105,7 +105,8 @@ function textoVenc(v){var d=diasVenc(v.fecha);return v.concepto+' · '+(d<0?'ven
 function esFiltro(s,f){if(f==='todos')return s.estado!=='descartado';if(f==='clientes')return s.estado==='cliente'||s.estado==='postventa';if(f==='revisar')return !!(s.pedido&&s.pedido.revision>0);if(f==='cobros')return !!(s.pedido&&s.pedido.proxVenc&&diasVenc(s.pedido.proxVenc.fecha)<=10);if(f==='suspendidas')return !!(s.pedido&&s.pedido.suspendida);return s.estado===f}
 function pillEst(s){var t=EST[s.estado]||s.estado;if((s.estado==='enviada'||s.estado==='porvencer'||s.estado==='creada')&&s.dias!=null)t+=' · '+(s.dias>0?'vence en '+s.dias+(s.dias===1?' día':' días'):'vence hoy');
   return h('span',{class:'pill '+(s.estado==='porvencer'?'warn':(s.estado==='cliente'||s.estado==='postventa')?'ok':'')},t)}
-function cargarSal(){return call('adminSalones').then(function(d){SAL=d.salones;window.__transfer=d.transferencia;return SAL})}
+function cargarSal(){call('adminInvIASaldos').then(function(m){IA_SAL=m||{}}).catch(function(){});return call('adminSalones').then(function(d){SAL=d.salones;window.__transfer=d.transferencia;return SAL})}
+var IA_SAL={};   /* créditos de invitaciones IA por salón (solo los que alguna vez tuvieron) */
 function lista(){
   VOLVER=null;
   if(!SAL.length){app.replaceChildren(h('p',{class:'muted',style:'text-align:center;margin-top:3rem'},'Cargando tus salones…'));return cargarSal().then(pintarLista).catch(errLista)}
@@ -133,7 +134,7 @@ function pintarLista(){
     aviso.replaceChildren.apply(aviso,ATE?[h('div',{class:'aviso'},h('span',null,'Viendo: ',h('b',null,ATENC.filter(function(x){return x[0]===ATE})[0][2])),h('button',{class:'btn sm line',onclick:function(){ATE='';pintar()}},'Ver todo'))]:t?[h('div',{class:'aviso'},h('span',null,'Resultados en todas las etapas'))]:[]);
     box.replaceChildren.apply(box,l.length?l.slice(0,MAX).map(function(s){var p=s.pedido;
       return h('div',{class:'item',style:'cursor:pointer',onclick:function(){ficha(s.id)}},h('div',{class:'main'},h('b',null,s.n),h('span',{class:'muted small'},[s.ciu,s.prov].filter(Boolean).join(', ')||'Sin ciudad cargada'),
-        h('div',{class:'sub'},pillEst(s),s.seg&&s.estado!=='cliente'?h('span',{class:'pill'},s.seg):null,p&&p.revision>0?h('span',{class:'pill warn'},'Comprobante para revisar'):null,p&&p.suspendida?h('span',{class:'pill warn'},'Web suspendida'):null,p&&p.proxVenc&&diasVenc(p.proxVenc.fecha)<=10?h('span',{class:'pill '+(diasVenc(p.proxVenc.fecha)<0?'warn':'')},textoVenc(p.proxVenc)):null,s.acordado>0?h('span',{class:'pill'},'Cobrado '+money(s.cobrado)+' de '+money(s.acordado)):s.cobrado>0?h('span',{class:'pill ok'},'Cobrado '+money(s.cobrado)):null),accionesRapidas(s,pintar)))}):[h('p',{class:'empty'},t?'No hay salones con esa búsqueda.':ATE?'Nada para atender.':(SUB?'No hay salones en esta lista.':T[3]))]);
+        h('div',{class:'sub'},pillEst(s),s.demo&&IA_SAL[s.demo]===0?h('span',{class:'pill warn',title:'Créditos de invitaciones IA'},'IA sin créditos'):null,s.seg&&s.estado!=='cliente'?h('span',{class:'pill'},s.seg):null,p&&p.revision>0?h('span',{class:'pill warn'},'Comprobante para revisar'):null,p&&p.suspendida?h('span',{class:'pill warn'},'Web suspendida'):null,p&&p.proxVenc&&diasVenc(p.proxVenc.fecha)<=10?h('span',{class:'pill '+(diasVenc(p.proxVenc.fecha)<0?'warn':'')},textoVenc(p.proxVenc)):null,s.acordado>0?h('span',{class:'pill'},'Cobrado '+money(s.cobrado)+' de '+money(s.acordado)):s.cobrado>0?h('span',{class:'pill ok'},'Cobrado '+money(s.cobrado)):null),accionesRapidas(s,pintar)))}):[h('p',{class:'empty'},t?'No hay salones con esa búsqueda.':ATE?'Nada para atender.':(SUB?'No hay salones en esta lista.':T[3]))]);
     mas.style.display=l.length>MAX?'block':'none';mas.textContent='Ver más ('+(l.length-MAX)+')'};
   mas.onclick=function(){MAX+=60;pintar()};
   q.addEventListener('input',function(){BUSCA=q.value;MAX=60;guardarFil();pintar()});
@@ -236,6 +237,28 @@ function boxCliente(s,recargar){
       h('div',{class:'acts',style:'margin-top:.9rem'},h('button',{class:'btn sm line',style:'color:var(--bad)',onclick:function(){var b=this;var n=prompt('¿Ya se creó su sitio en GitHub pero acá no figura (quedó a medias)? Escribí el nombre del sitio para ELIMINARLO de GitHub. El salón, su ficha y su 3D se quedan en el admin.',nom.value||s.demo);if(!n)return;var c=prompt('Para confirmar, escribí otra vez el nombre: '+n.trim().toLowerCase());if(c===null)return;run(b,function(){return call('adminEliminarWeb',{id:s.demo,repo:n,confirmar:c,_t:90000}).then(function(){toast('Sitio eliminado. El salón sigue en el admin','ok');recargar()})})}},'Eliminar un sitio ya creado')))}
   function cargar(){Promise.all([call('adminFichaLeer',{id:s.demo}),call('adminGithubEstado')]).then(function(r){pintar(r[0],r[1])}).catch(function(e){if(e.message!=='sesion')box.replaceChildren(h('p',{class:'empty'},e.message))})}
   box.cargar=function(){if(!cargado){cargado=true;cargar()}};return box}
+/* Créditos de invitaciones con fondo IA: saldo, sumar a mano e historial (+ cargas, −1 por cada fondo hecho, con su código) */
+function boxIA(s){
+  var box=h('div',null,h('p',{class:'muted small'},'Cargando…')),cargado=false;
+  function pintar(d){
+    if(box.estado)box.estado(d);
+    if(!d.conectado)return box.replaceChildren(h('p',{class:'ayuda',style:'margin:0'},'Primero tiene que tener las reservas conectadas (en «Su sitio y reservas»).'));
+    var n=h('input',{type:'number',inputmode:'numeric',min:'1',max:'10000',placeholder:'Cantidad','aria-label':'Cuántos créditos sumar',style:'max-width:12rem'});
+    var bt=h('button',{class:'btn sm',onclick:function(){var b=this,v=parseInt(n.value,10);if(!(v>=1))return toast('Poné cuántos créditos sumar','err');if(!confirm('¿Sumar '+v+' créditos a «'+s.n+'»? Queda en '+(d.saldo+v)+'.'))return;run(b,function(){return call('adminInvIASumar',{id:s.demo,cant:v}).then(function(r){toast('Listo: ahora tiene '+r.saldo+' créditos','ok');IA_SAL[s.demo]=r.saldo;cargar()})})}},'Sumar créditos');
+    var cero=d.saldo<=0;
+    box.replaceChildren.apply(box,[].concat(
+      h('p',{style:'margin:0 0 .3rem;font-size:1.6rem;font-weight:800;color:'+(cero?'var(--bad)':'inherit')},d.saldo+(d.saldo===1?' crédito':' créditos')),
+      cero?h('p',{class:'ayuda',style:'margin:0 0 .5rem;color:var(--bad)'},'Se quedó sin créditos: las familias no pueden hacer invitaciones con temática IA (la de siempre sigue andando).'):null,
+      d.enCurso?h('p',{class:'ayuda',style:'margin:0 0 .5rem'},d.enCurso+(d.enCurso===1?' fondo haciéndose ahora':' fondos haciéndose ahora')+' (se descuentan cuando salen bien).'):null,
+      h('p',{class:'ayuda',style:'margin:0 0 .5rem'},'Cada fondo con temática hecho con IA descuenta 1. Sin temática es gratis.'),
+      h('div',{class:'acts',style:'align-items:center'},n,bt),
+      h('h3',{class:'sec',style:'margin:1rem 0 .3rem'},'Historial'),
+      d.historial.length?d.historial.map(function(x){var mas=x.tipo==='carga';return h('div',{class:'item',style:'margin-top:.3rem'},h('div',{class:'main'},
+        h('b',{style:'color:'+(mas?'var(--ok,#3fb27f)':'inherit')},(mas?'+'+x.cant:'−1')+' · '+(mas?'cargados':'fondo «'+(x.tematica||'')+'»')),
+        h('span',{class:'muted small'},fecha(x.fecha)+(x.codigo?' · código '+x.codigo:'')+' · quedó en '+x.saldo)))}):h('p',{class:'muted small',style:'margin:.2rem 0'},'Todavía no hay movimientos.')).filter(function(x){return x}));
+  }
+  function cargar(){call('adminInvIA',{id:s.demo}).then(pintar).catch(function(e){if(e.message!=='sesion')box.replaceChildren(h('p',{class:'empty'},e.message))})}
+  box.cargar=function(){if(!cargado){cargado=true;cargar()}};return box}
 function cuenta(l,t){var n=l.filter(function(r){return r.tipo===t}).length;return n?String(n):''}
 function ficha(id){
   app.replaceChildren(h('p',{class:'muted',style:'text-align:center;margin-top:3rem'},'Cargando…'));
@@ -276,13 +299,14 @@ function ficha(id){
       AC.demo=acordeon('f-demo',cl?'Demo original':'Demo y web',cl?'ya es cliente':s.web?'Sitio publicado':(s.demo?(s.demoVivo?'Activa':'Archivada'):'Sin demo'),demoBox,!cl);
       AC.d3=s.demo?(function(){var c=box3d(s),a=acordeon('f-3d',cl?'3D de su web':'3D de la demo','archivo del editor',c);a.addEventListener('toggle',function(){if(a.open)c.cargar()});if(a.open)c.cargar();return a})():'';
       AC.cli=s.demo?(function(){var c=boxCliente(s,recargar),a=acordeon('f-cli','Su sitio y reservas','todavía sin sitio',c,cl);var sp=a.querySelector('summary .muted');c.estado=function(f){if(sp)sp.textContent=f.repo?(f.hojaUrl?'✓ sitio vinculado · ✓ reservas conectadas':'✓ sitio vinculado · falta conectar reservas'):'todavía sin sitio'};a.addEventListener('toggle',function(){if(a.open)c.cargar()});c.cargar();return a})():'';
+      AC.ia=s.demo&&cl?(function(){var c=boxIA(s),v=IA_SAL[s.demo],a=acordeon('f-ia','Créditos de invitaciones IA',v==null?'sin cargar':(v===0?'⚠ sin créditos':v+(v===1?' crédito':' créditos')),c);var sp=a.querySelector('summary .muted');c.estado=function(d){if(sp)sp.textContent=!d.conectado?'falta conectar reservas':(d.saldo<=0?'⚠ sin créditos':d.saldo+(d.saldo===1?' crédito':' créditos'))};a.addEventListener('toggle',function(){if(a.open)c.cargar()});if(a.open)c.cargar();return a})():'';
       AC.datos=acordeon('f-datos','Datos del salón',[s.ciu,s.w].filter(Boolean).join(' · '),datosSalon(s,id,recargar));
       AC.contacto=acordeon('f-contacto','Contactos y socios',cuenta(regs,'contacto'),regSeccion(id,'contacto',regs,recargar));
       AC.local=acordeon('f-local','Locales',cuenta(regs,'local'),regSeccion(id,'local',regs,recargar));
       AC.pres=acordeon('f-pres','Presupuestos',cuenta(regs,'presupuesto'),regSeccion(id,'presupuesto',regs,recargar));
       AC.venta=acordeon('f-venta','Venta y cobros',s.acordado>0?money(cobradoTot)+' de '+money(s.acordado):(cobradoTot>0?money(cobradoTot):''),venta,!!(p&&p.revision>0));
       AC.notas=acordeon('f-notas','Notas',notas.length?notas.length+(notas.length===1?' nota':' notas'):'',notasBox);
-      var ORD=cl?['cli','d3','datos','venta','contacto','local','pres','notas','demo']:['demo','d3','cli','datos','contacto','local','pres','venta','notas'];
+      var ORD=cl?['cli','d3','ia','datos','venta','contacto','local','pres','notas','demo']:['demo','d3','cli','datos','contacto','local','pres','venta','notas'];
     app.replaceChildren.apply(app,[h('button',{class:'btn sm line vol',onclick:lista},'← Volver'),
       h('div',{class:'card'},h('h1',null,s.n),h('p',{class:'small muted',style:'margin:.3rem 0'},[s.ciu,s.prov].filter(Boolean).join(', ')||'Sin ciudad cargada'),h('div',{class:'sub'},pillEst(s)),
         h('div',{class:'acts'},wa),h('label',{class:'field',style:'margin-top:.7rem'},h('span',null,'Etapa'),sel),h('p',{class:'ayuda'},AYUDA_ETAPA[s.etapa||'']||AYUDA_ETAPA[''])),
