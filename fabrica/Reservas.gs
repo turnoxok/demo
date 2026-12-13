@@ -943,7 +943,8 @@ var ADMIN = {
   },
   'admin.caja': function (p) { return caja_(p.mes); },
   'admin.config': function () { return configAdmin_(); },
-  'admin.guardarConfig': guardarConfig_
+  'admin.guardarConfig': guardarConfig_,
+  'admin.invIASaldo': function () { return invPanelSaldo_(); }   // créditos de invitaciones IA del propio salón (solo lectura, InvIA.gs)
 };
 
 /* ───────────────────────── entrada web ───────────────────────── */

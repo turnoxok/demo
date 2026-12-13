@@ -291,6 +291,14 @@ function invEstado_(p) {
   } finally { lk.releaseLock(); }
 }
 
+/* ── panel del dueño (solo lectura, su propio salón) ── */
+/** admin.invIASaldo → { saldo, enCurso, hechas, historial:[{fecha, tipo:'carga'|'fondo', cant, codigo, tematica, saldo}] } (lo más nuevo primero) */
+function invPanelSaldo_() {
+  var f = invFilas_();
+  return { saldo: invSaldo_(RV_CTX.id), enCurso: invJobsEnCurso_(), hechas: f.filter(function (x) { return x.tipo === 'fondo'; }).length,
+    historial: f.reverse().slice(0, 200).map(function (x) { return { fecha: x.fecha, tipo: x.tipo, cant: x.cant, codigo: x.codigo, tematica: x.tematica, saldo: x.saldo }; }) };
+}
+
 /* ── admin (ficha de cada salón) ── */
 /** adminInvIA {id} → saldo e historial */
 function invAdminLeer_(b) {
