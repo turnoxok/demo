@@ -967,6 +967,7 @@ function despachar_(p, esPost) {
   if (a === 'invIARevisar') return invRevisar_(p);   // invitación con fondo IA (InvIA.gs)
   if (a === 'invIAEmpezar') { if (!esPost) throw err_('METODO', 'Usá POST'); return invEmpezar_(p); }
   if (a === 'invIAEstado') return invEstado_(p);
+  if (a === 'invIAChat') { if (!esPost) throw err_('METODO', 'Usá POST'); return invChat_(p); }
   if (a.indexOf('admin.') === 0) {
     if (!esPost) throw err_('METODO', 'Usá POST');
     if (!ADMIN[a]) throw err_('ACCION_DESCONOCIDA', 'Acción desconocida');

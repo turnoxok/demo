@@ -254,7 +254,7 @@ function boxIA(s){
       h('div',{class:'acts',style:'align-items:center'},n,bt),
       h('h3',{class:'sec',style:'margin:1rem 0 .3rem'},'Historial'),
       d.historial.length?d.historial.map(function(x){var mas=x.tipo==='carga';return h('div',{class:'item',style:'margin-top:.3rem'},h('div',{class:'main'},
-        h('b',{style:'color:'+(mas?'var(--ok,#3fb27f)':'inherit')},(mas?'+'+x.cant:'−1')+' · '+(mas?'cargados':'fondo «'+(x.tematica||'')+'»')),
+        h('b',{style:'color:'+(mas?'var(--ok,#3fb27f)':'inherit')},(mas?'+'+x.cant+' · cargados':x.tipo==='reintento'?'0 · reintento gratis «'+(x.tematica||'')+'»':'−1 · invitación «'+(x.tematica||'')+'»')),
         h('span',{class:'muted small'},fecha(x.fecha)+(x.codigo?' · código '+x.codigo:'')+' · quedó en '+x.saldo)))}):h('p',{class:'muted small',style:'margin:.2rem 0'},'Todavía no hay movimientos.')).filter(function(x){return x}));
   }
   function cargar(){call('adminInvIA',{id:s.demo}).then(pintar).catch(function(e){if(e.message!=='sesion')box.replaceChildren(h('p',{class:'empty'},e.message))})}
