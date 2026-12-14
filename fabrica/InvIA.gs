@@ -43,7 +43,7 @@ function invAnotar_(tipo, cant, codigo, tematica, archivo, saldo, quien) {
 /** Código ya usado (con su fondo hecho) */
 function invUsado_(cod) { return invFilas_().filter(function (f) { return f.tipo === 'fondo' && f.codigo === cod; })[0] || null; }
 /* ── reintentos gratis (2 por invitación, contados en la planilla: fila «reintento» por cada uno que salió bien) ── */
-var INV_REINTENTOS = 2;
+var INV_REINTENTOS = 1;
 function invReintentos_(cod) {
   var n = invFilas_().filter(function (f) { return f.tipo === 'reintento' && f.codigo === cod; }).length;
   return { usados: n, quedan: Math.max(0, INV_REINTENTOS - n), max: INV_REINTENTOS };
