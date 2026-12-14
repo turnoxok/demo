@@ -17,7 +17,7 @@ var INV_JOB_MAX_MS = 20 * 60 * 1000;   // un pedido que no terminó en 20 minuto
 var INV_CONFIRMADAS = { confirmada: 1, saldada: 1 };
 /* Modo «invitación entera»: si el salón tiene imagen base (propiedad INVIABASE:<cliente> = dirección de la imagen de su invitación,
    con logo, aro, placas y tarjeta), la IA la EDITA: deja todo en su lugar y cambia fondo, personajes, adornos y colores a la temática.
-   Sale en 1152×2048 (9:16, igual que la invitación). Sin imagen base: solo el fondo (1024×1536), como antes. */
+   Sale en 1152×2048 (9:16, igual que la invitación). Sin imagen base: solo el fondo (también 1152×2048), con el prompt común a todos los salones. */
 function invBase_() { return PropertiesService.getScriptProperties().getProperty('INVIABASE:' + RV_CTX.id) || ''; }
 
 /* ── créditos ── */
@@ -108,30 +108,77 @@ function invRevisar_(p) {
   o.puede = true; return o;
 }
 
-function invPrompt_(tema, edad) {
-  return 'TEMÁTICA: ' + tema + '\nEDAD: ' + (edad ? edad + ' años' : 'no indicada (tomalo como 4 a 6 años)') + '\n\n' +
-    'Creá una ilustración de fondo para una invitación de cumpleaños infantil, vertical, 1024×1536.\n\n' +
-    'COMPOSICIÓN (obligatoria, porque encima se ponen piezas fijas):\n' +
-    '- Es SOLO un fondo: sin carteles, sin marcos, sin placas, sin círculos, sin tarjetas y sin ningún texto, letra ni número.\n' +
-    '- Franja de arriba (el 25 % superior): cielo o ambiente suave y sin personajes, porque ahí va el logo del salón.\n' +
-    '- Columna central (el 60 % del ancho del medio, de arriba abajo): despejada y suave, sin personajes ni objetos importantes, porque ahí van la foto, el nombre, la edad y los datos.\n' +
-    '- La temática se luce en los costados (izquierda y derecha), abajo en las esquinas y en el paisaje del fondo.\n' +
-    '- Si hay personajes, que sean 1 o 2 a cada costado, de cuerpo entero o de la cintura para arriba, mirando hacia el centro con alegría.\n\n' +
-    'DERECHOS (obligatorio):\n' +
-    '- Si la temática es un personaje, película, serie, marca, club o persona real, NO lo dibujes ni copies su cara, traje, logo, escudo, símbolos, frases ni su estilo de dibujo.\n' +
-    '- Tomá solo la idea general (colores, ambiente, objetos comunes de ese mundo) y creá personajes y elementos 100 % originales.\n\n' +
-    'SEGÚN LA EDAD:\n' +
-    '- 1 a 3 años: muy tierno, formas redondas, colores pastel, animalitos o personajes bebés, pocas cosas.\n' +
-    '- 4 a 6 años: colorido y alegre, personajes simpáticos, más elementos.\n' +
-    '- 7 a 9 años: más acción y aventura, colores fuertes, menos aniñado.\n' +
-    '- 10 a 12 años: estilo más grande, dinámico y moderno, nada de bebés ni pastel.\n\n' +
-    'Estilo: ilustración 3D tipo animación, brillante, prolija, con buena luz y profundidad. Alta calidad, sin marcas de agua.';
+/* Prompt común a todos los salones (modo «solo el fondo»): la IA hace el fondo y la invitación pone encima,
+   siempre en el mismo lugar, el logo del salón (el de su demo o su web), el aro con la foto, el nombre, la edad y la tarjeta con los datos.
+   Mismo criterio que el prompt de Ronaldo: que la temática se reconozca por su universo, con personajes originales. */
+function invPrompt_(tema, edad, direccionArtistica, variacion) {
+  var dir = String(direccionArtistica || '').replace(/[`$\\]/g, ' ').slice(0, 1800).trim();
+  return `
+TEMÁTICA: ${tema}
+EDAD: ${edad ? edad + ' años' : '4 a 6 años'}
+
+TAREA: crear el FONDO ilustrado de una invitación de cumpleaños infantil, vertical (9:16).
+
+Es SOLO el fondo. Encima, la invitación pone sus propias piezas, siempre en el mismo lugar:
+- Arriba (el 22 % superior, en el centro): el logo del salón.
+- En el centro: un aro con la foto del cumpleañero, su nombre y su edad.
+- Abajo (el 18 % inferior, en el centro): una tarjeta con la fecha, la hora y el lugar.
+
+POR ESO (obligatorio):
+- Sin textos, letras, números, carteles, marcos, placas, aros, tarjetas ni logos dibujados.
+- Arriba al centro: cielo o ambiente suave, sin personajes ni objetos importantes.
+- Columna central (el 60 % del ancho del medio, de arriba abajo): despejada y suave, sin personajes ni objetos importantes.
+- La temática se luce en los costados (izquierda y derecha), en las esquinas de abajo y en el paisaje del fondo.
+- Personajes: 1 o 2 a cada costado, grandes, bien visibles y expresivos, mirando hacia el centro con alegría, sin tapar el centro.
+
+CÓMO INTERPRETAR LA TEMÁTICA (clave para que se reconozca):
+- Antes de dibujar, identificá los rasgos visuales más característicos de ese universo:
+  sus siluetas y formas típicas, el tipo general de vestimenta, sus escenarios y su arquitectura,
+  sus objetos y vehículos, sus criaturas y su atmósfera (luz, clima, momento del día).
+- Usá referencias concretas y reconocibles de ese mundo en el paisaje, los objetos y los personajes.
+- Evitá resultados genéricos que solo compartan la paleta de colores: la ambientación tiene que contar ese mundo.
+- La temática debe ser inmediatamente reconocible por su universo visual, colores, escenarios y ambientación.
+
+Crear personajes originales. Si la temática pertenece a una franquicia protegida, NO reproducir personajes,
+rostros, trajes identificables, emblemas, logotipos ni diseños característicos protegidos.
+Utilizar referencias conceptuales generales, sin copiar elementos distintivos de la franquicia.
+${dir ? `
+DIRECCIÓN ARTÍSTICA ELEGIDA CON LA FAMILIA
+(solo define el universo visual, los personajes, los escenarios y las decoraciones;
+NO cambia ninguna regla de composición ni de espacios libres de arriba):
+${dir}
+` : ''}${variacion ? `
+NUEVA VERSIÓN:
+${variacion}
+` : ''}
+DIRECCIÓN ARTÍSTICA:
+Ilustración 3D de animación familiar premium. Modelados tridimensionales de alta calidad.
+Materiales brillantes y volumétricos. Iluminación cinematográfica. Colores intensos y armoniosos.
+Personajes expresivos y bien proporcionados. Escenario con profundidad y riqueza de detalles.
+
+Adaptar el diseño a la edad:
+- 1 a 3: tierno, redondeado y sencillo.
+- 4 a 6: alegre, colorido y simpático.
+- 7 a 9: aventura, acción y colores fuertes.
+- 10 a 12: moderno, dinámico y menos infantil.
+
+RESULTADO: una sola imagen, vertical, sin textos y sin marcas de agua.
+PRIORIDAD ABSOLUTA: el centro y la franja de arriba despejados; la temática bien reconocible en los costados y el fondo.
+`;
 }
 /* Prompt de «invitación entera» (el que Ronaldo probó en ChatGPT). La línea de «Arriba» es propia de cada salón:
    propiedad INVIAARRIBA:<cliente>; si no tiene, va una general. */
 function invArriba_() {
   return PropertiesService.getScriptProperties().getProperty('INVIAARRIBA:' + RV_CTX.id) ||
     'Arriba: el logo del salón y el cartel de bienvenida (por ejemplo "¡ESTÁS INVITADO!"). Idénticos, sin redibujarlos.';
+}
+/* Piezas que la IA no puede tocar en el modo «invitación entera». Las de Planeta Niños son las de su imagen base;
+   si otro salón tiene imagen base, se agrega acá su lista (si no, va la general). */
+var INV_PIEZAS = {
+  planetaninos: '- Logo PLANETA NIÑOS, marciano verde y nube.\n- Cartel ¡ESTÁS INVITADO!\n- Aro circular central.\n- Placa del nombre.\n- Pastilla de edad.\n- Tarjeta de tres columnas.\n- Íconos originales de calendario, reloj y ubicación.\n- Cartel ¡No faltes!'
+};
+function invPiezas_() {
+  return INV_PIEZAS[RV_CTX.id] || '- El logo del salón, con su forma, sus colores y sus textos.\n- Los carteles y textos que ya tiene la imagen.\n- Aro circular central.\n- Placa del nombre.\n- Pastilla de edad.\n- Tarjeta de datos con sus íconos.';
 }
 function invPromptEdit_(tema, edad, direccionArtistica, variacion) {
   var dir = String(direccionArtistica || '').replace(/[`$\\]/g, ' ').slice(0, 1800).trim();
@@ -151,14 +198,7 @@ proporciones y composición de la imagen original.
 REGLA PRINCIPAL: CONSERVAR LA ESTRUCTURA.
 
 Hay elementos que deben permanecer idénticos:
-- Logo PLANETA NIÑOS, marciano verde y nube.
-- Cartel ¡ESTÁS INVITADO!
-- Aro circular central.
-- Placa del nombre.
-- Pastilla de edad.
-- Tarjeta de tres columnas.
-- Íconos originales de calendario, reloj y ubicación.
-- Cartel ¡No faltes!
+${invPiezas_()}
 
 No modificar sus posiciones, dimensiones, geometría,
 diseño, textos originales ni distribución.
@@ -340,8 +380,8 @@ function invEmpezar_(p) {
         tool_choice: { type: 'image_generation' } };
     } else {      // solo el fondo
       body = { model: INV_MODELO_TXT, background: true, store: true,
-        input: [dev, { role: 'user', content: invPrompt_(tema, edad) + (dir ? '\n\nDIRECCIÓN ARTÍSTICA ELEGIDA CON LA FAMILIA (solo el universo visual; no cambia la composición pedida):\n' + dir : '') + (rein ? '\n\nNUEVA VERSIÓN: ' + INV_VARIACIONES[Math.min(rein, INV_VARIACIONES.length) - 1] : '') }],
-        tools: [{ type: 'image_generation', model: INV_MODELO_IMG, size: '1024x1536', quality: INV_CALIDAD, output_format: 'jpeg', output_compression: 88 }],
+        input: [dev, { role: 'user', content: invPrompt_(tema, edad, dir, rein ? INV_VARIACIONES[Math.min(rein, INV_VARIACIONES.length) - 1] : '') }],
+        tools: [{ type: 'image_generation', model: INV_MODELO_IMG, size: '1152x2048', quality: INV_CALIDAD, output_format: 'jpeg', output_compression: 88 }],
         tool_choice: { type: 'image_generation' } };
     }
     var res = UrlFetchApp.fetch('https://api.openai.com/v1/responses', { method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + iaKey_() }, payload: JSON.stringify(body), muteHttpExceptions: true });
