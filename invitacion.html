@@ -214,7 +214,7 @@
           <b class="ia-t">✨ Invitación con temática</b>
           <small class="ia-s">Con el código de tu reserva se completan solos los datos. Si elegís una temática, la creamos con IA.</small>
           <div class="ia-f"><input id="iaCod" placeholder="Código de tu reserva" autocomplete="off" autocapitalize="characters" maxlength="40" /><button type="button" id="iaCargar">Cargar</button></div>
-          <div class="ia-f" id="iaTemF" hidden><input id="iaTem" placeholder="Temática (ej. princesas, fútbol)" maxlength="60" autocomplete="off" /><button type="button" id="iaCrear">Seguir</button></div>
+          <div class="ia-f" id="iaTemF" hidden><input id="iaTem" placeholder="Temática (ej. Spiderman, princesas)" maxlength="60" autocomplete="off" /><button type="button" id="iaCrear">Seguir</button></div>
           <div class="ia-chat" id="iaChat" hidden>
             <small class="ia-n" id="iaN"></small>
             <p class="ia-q" id="iaQ"></p>
@@ -249,11 +249,11 @@
     </div>
     <div class="stagewrap">
       <div class="box" id="box">
-        <span class="badge">Vista previa</span>
+        <span class="badge">Temática: Spiderman</span>
         <div class="frame"><canvas id="pv" width="720" height="1280"></canvas></div>
         <label class="hs hs-foto"><input type="file" id="foto" accept="image/*" title="Cambiar foto" /><span class="fhint off" id="fhint">📷 Subir foto</span></label>
-        <div class="hs hs-nombre"><input type="text" id="nombre" maxlength="16" value="Sofía" aria-label="Nombre" autocomplete="off" /></div>
-        <div class="hs hs-edad"><input type="number" id="edad" min="1" max="99" inputmode="numeric" value="7" aria-label="Edad que cumple" /></div>
+        <div class="hs hs-nombre"><input type="text" id="nombre" maxlength="16" value="Caetano" aria-label="Nombre" autocomplete="off" /></div>
+        <div class="hs hs-edad"><input type="number" id="edad" min="1" max="99" inputmode="numeric" value="6" aria-label="Edad que cumple" /></div>
         <div class="ia-esp" id="iaEsp" hidden><div class="ia-anim"><span>⭐</span><span>✨</span><span>🎈</span></div><b>Estamos creando tu invitación…</b><small>Tarda casi un minuto. No cierres esta página.</small><i class="ia-bar"><i id="iaBar"></i></i></div>
         <label class="hs hs-fecha"><input type="date" id="fecha" aria-label="Fecha" /></label>
         <div class="hs hs-hora" id="horaBtn" role="button" tabindex="0" aria-label="Horario del cumple"><input type="hidden" id="hora" /></div>
@@ -540,23 +540,13 @@
     c.fillStyle = g; c.fillRect(x0, y0, x1 - x0, y1 - y0);
   }
 
-  /* Logo de cada demo (o del cliente): nube blanca en 3D arriba (tapa el logo que trae el fondo provisorio) y el logo adentro, que entra con rebote.
-     Sin logo cargado (TEMA.logo) queda el fondo tal cual. */
-  function nube(c) {
-    var bumps = [[165, 320, 92], [285, 235, 115], [425, 180, 128], [565, 158, 128], [705, 182, 126], [835, 238, 112], [945, 322, 86]];
-    function forma(dy) { c.beginPath(); rr(c, 75, 255 + dy, 930, 178, 89); bumps.forEach(function (b) { c.moveTo(b[0] + b[2], b[1] + dy); c.arc(b[0], b[1] + dy, b[2], 0, 7); }); }
-    c.save(); c.shadowColor = 'rgba(40,10,90,.35)'; c.shadowBlur = 40; c.shadowOffsetY = 18; forma(10); c.fillStyle = '#d9d3f0'; c.fill(); c.restore();
-    var g = c.createLinearGradient(0, 0, 0, 450); g.addColorStop(0, '#ffffff'); g.addColorStop(.7, '#fbf9ff'); g.addColorStop(1, '#e6e0f7');
-    forma(0); c.fillStyle = g; c.fill();
-    c.save(); forma(0); c.clip(); var hl = c.createRadialGradient(470, 150, 20, 470, 150, 420); hl.addColorStop(0, 'rgba(255,255,255,.95)'); hl.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = hl; c.fillRect(60, 0, 960, 460); c.restore();
-  }
+  /* Logo de cada demo (o del cliente): arriba, en el cielo libre del fondo, con su silueta (sticker) y entrada con rebote; después flota suave. */
   function logoSalon(c, t, Q) {
     if (!(window.TEMA && TEMA.logo) || !(LOGO.complete && LOGO.naturalWidth)) return;
-    nube(c);
     var a = Q ? 1 : outBack(prog(t, 0, .8)); if (a <= .001) return;
-    var ar = LOGO.naturalWidth / LOGO.naturalHeight, lh = 230, lw = lh * ar; if (lw > 680) { lw = 680; lh = lw / ar; }
-    var st = sticker(lw, lh), cy = 300;
-    c.save(); c.translate(540, cy); c.scale(a, a); c.shadowColor = 'rgba(40,10,90,.25)'; c.shadowBlur = 18; c.shadowOffsetY = 8;
+    var ar = LOGO.naturalWidth / LOGO.naturalHeight, lh = 260, lw = lh * ar; if (lw > 720) { lw = 720; lh = lw / ar; }
+    var st = sticker(lw, lh), cy = 225 + (Q ? 0 : Math.sin(Math.max(0, t) * 1.8) * 6 * prog(t, .8, 1.4));
+    c.save(); c.translate(540, cy); c.scale(a, a); c.shadowColor = 'rgba(0,0,30,.45)'; c.shadowBlur = 26; c.shadowOffsetY = 10;
     c.drawImage(st, -lw / 2 - st.pad, -lh / 2 - st.pad); c.shadowColor = 'transparent'; c.drawImage(LOGO, -lw / 2, -lh / 2, lw, lh); c.restore();
   }
 
@@ -578,7 +568,7 @@
   // Fondo: video de una toma recorriendo la escena 3D (una sola vez; al final queda el último cuadro)
   var VID = document.createElement('video');
   VID.muted = true; VID.defaultMuted = true; VID.playsInline = true; VID.setAttribute('playsinline', ''); VID.setAttribute('webkit-playsinline', ''); VID.preload = 'auto';
-  var DEMO = !!(window.TEMA && TEMA.demoId && !TEMA.cliente);   /* en las demos el video no está disponible (en la web de un cliente sí) */
+  var DEMO = !!(window.TEMA && TEMA.demoId && !TEMA.cliente);   /* demo (sin cliente): fondo de la toma 3D si no hay fondo de imagen */
   var FONDO = null;   /* fondo de confites con los colores de la marca: se dibuja acá (ver fondoMarca) */
   VID.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none'; document.body.appendChild(VID);
   function vidOk() { return VID.readyState >= 2 && VID.videoWidth > 0; }
@@ -619,7 +609,7 @@
     BGD = cv; BGDKEY = key; STK = null; rerender();
   }
   /* fondo: la imagen de Planeta Niños (marciano, cartel, nena y nene). Mientras carga, el fondo de confites de siempre. */
-  var FONDO_IMG = new Image(); FONDO_IMG.onload = function () { rerender(); }; FONDO_IMG.src = './assets/inv/fondo-planeta.jpg';
+  var FONDO_IMG = new Image(); FONDO_IMG.onload = function () { rerender(); }; FONDO_IMG.src = './assets/inv/fondo-base.jpg';   /* fondo de ejemplo (temática Spiderman), sin logo: el logo de cada salón va arriba */
   function drawBG(c, t) {
     c.fillStyle = '#fdf8f4'; c.fillRect(0, 0, W, H);
     if (FONDO_IMG.complete && FONDO_IMG.naturalWidth) { c.drawImage(FONDO_IMG, 0, 0, W, H); return; }
@@ -935,7 +925,7 @@
       if (f && f.type !== 'file') f.addEventListener('input', function () { ct.classList.add('listo'); });
     });
   })();
-  /* nombre y años: al tocar se borra lo de ejemplo (Sofía / 7) y queda listo para escribir; si lo dejan vacío vuelve el ejemplo */
+  /* nombre y años: al tocar se borra lo de ejemplo (Caetano / 6) y queda listo para escribir; si lo dejan vacío vuelve el ejemplo */
   ['nombre', 'edad'].forEach(function (id) {
     var el = $(id), ej = el.value, hs = el.parentNode;
     el.placeholder = id === 'nombre' ? 'Nombre' : 'Años';
@@ -1004,7 +994,7 @@
     }
     function responder(t) { t = String(t || '').trim(); if (!t) { dice('Elegí una opción o escribila.', true); return; } MSGS.push({ de: 'yo', texto: t }); preguntar(); }
     function mostrarIdea(c) { solo('iaIdea'); $('iaIdeaTxt').textContent = c || TEMA; ver('iaOtraTem', true); var q = quedan(); ver('iaGenTxt', USADO); $('iaGenTxt').textContent = 'Usa 1 reintento gratuito (te ' + (q === 1 ? 'queda 1' : 'quedan ' + q) + ')'; }
-    function empezarCharla() { var t = ($('iaTem').value || '').trim(); if (t.length < 2) { dice('Escribí una temática (ej. princesas, fútbol).', true); return; } TEMA = t; MSGS = []; preguntar(); }
+    function empezarCharla() { var t = ($('iaTem').value || '').trim(); if (t.length < 2) { dice('Escribí una temática (ej. Spiderman, princesas).', true); return; } TEMA = t; MSGS = []; preguntar(); }
     function pedirTema(modo) { MODO = modo; MSGS = []; $('iaTem').value = ''; solo('iaTemF'); dice(modo === 'idea' ? 'Contanos la nueva temática. La nueva imagen usa un reintento gratis.' : 'Escribí la temática y te hacemos unas preguntas cortas.'); $('iaTem').focus(); }
     /* generar */
     function generar(reintento) {
@@ -1022,10 +1012,7 @@
         }).catch(function () { mirar(reintento); });
       }, 4500);
     }
-    /* en las demos no hay reservas: se explica cómo funciona y no se llama a la fábrica */
-    if (DEMO) { $('iaCod').placeholder = 'Código de reserva (ej. AB12CD)'; document.querySelector('#ia .ia-s').textContent = 'En tu web, los papás ponen el código de su reserva: se completan solos los datos y, si eligen una temática, la IA les crea la invitación.'; }
     function cargar() {
-      if (DEMO) { dice('Esto es una demo. Con tu web activa, acá los papás cargan el código de su reserva y crean su invitación con IA.'); return; }
       var c = ($('iaCod').value || '').trim(); if (!c) { dice('Escribí el código de tu reserva.', true); return; }
       $('iaCargar').disabled = true; dice('Buscando tu reserva…'); solo('');
       ir('invIARevisar', { codigo: c }).then(function (d) {
@@ -1037,7 +1024,7 @@
           if (d.concepto && TEMA) { mostrarIdea(d.concepto); dice('¡Listo, cargamos tus datos! Ya tenías una idea armada.'); }
           else { solo('iaTemF'); dice('¡Listo, cargamos tus datos! Si querés una invitación con temática, escribila y tocá «Seguir».'); }
         } else dice((d.mensaje || 'Cargamos tus datos.') + ' Podés usar la invitación de siempre.', !!d.mensaje);
-      }).catch(function (e) { $('iaCargar').disabled = false; dice(e.message, true); });
+      }).catch(function (e) { $('iaCargar').disabled = false; dice(e.codigo === 'SIN_CLIENTE' ? 'Esto es una demo: con tu web activa, acá los papás cargan el código de su reserva y crean su invitación con IA.' : e.message, e.codigo !== 'SIN_CLIENTE'); });
     }
     $('iaCargar').addEventListener('click', cargar);
     $('iaCod').addEventListener('keydown', function (e) { if (e.key === 'Enter') cargar(); });
@@ -1319,13 +1306,7 @@
     var bc = (TEMA.silColor || (TEMA.color ? '#' + TEMA.color : ''));
     fondoDemo(); STK = null; rerender();
   });
-  /* video: no disponible en la demo */
-  if (DEMO) {
-    var aviso = function (e) { if (e) { e.preventDefault(); e.stopImmediatePropagation(); } if (window.TEMA && TEMA.avisoSinConfig) TEMA.avisoSinConfig('#sin-config-video'); };
-    var ld = document.querySelector('.lead'); if (ld) ld.textContent = ld.textContent.replace('con la imagen o el video', 'con la imagen');
-    document.querySelectorAll('li small').forEach(function (m) { m.textContent = m.textContent.replace('Con imagen o video', 'Con imagen'); });
-    ['wvid', 'bmp4', 'bplay'].forEach(function (id) { var bt = $(id); if (!bt) return; bt.addEventListener('click', aviso, true); bt.style.opacity = '.55'; bt.title = 'Se activa con tu web'; });
-  }
+  /* imagen y video: disponibles también en las demos */
 })();
 </script>
 <script>
