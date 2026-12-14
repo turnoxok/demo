@@ -2,7 +2,7 @@
 <html lang="es-AR">
 <head>
 <meta charset="UTF-8" />
-<script src="./tema.js?v=64"></script>
+<script src="./tema.js?v=65"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Invitación online — tu salón de fiestas</title>
 <meta property="og:type" content="website" /><meta property="og:site_name" content="tuweeb" /><meta property="og:title" content="Invitación online — tu salón de fiestas | tuweeb" /><meta property="og:description" content="Web 3D con reservas online e invitaciones para salones de fiestas." /><meta property="og:image" content="https://demo.tuweeb.com/assets/og-demo.jpg" /><meta name="twitter:card" content="summary_large_image" />
@@ -49,7 +49,7 @@
   .box{position:relative;width:100%;aspect-ratio:9/16}
   .frame{position:absolute;inset:0;border-radius:22px;overflow:hidden;box-shadow:0 30px 70px -25px rgba(10,28,7,.8),0 0 0 3px rgba(var(--t-b1c74d-rgb,177,199,77),.4);background:var(--t-274422,#274422)}
   canvas#pv{display:block;width:100%;height:100%}
-  .badge{position:absolute;right:-8px;top:-10px;background:var(--ac);color:var(--t-1e3a19,#1e3a19);font-weight:800;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;padding:7px 12px;border-radius:999px;transform:rotate(6deg);z-index:5;box-shadow:0 8px 18px -8px rgba(0,0,0,.6);pointer-events:none}
+  .badge{position:absolute;right:-8px;top:-10px;max-width:78%;text-align:center;line-height:1.25;background:var(--ac);color:var(--t-1e3a19,#1e3a19);font-weight:800;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;padding:7px 12px;border-radius:999px;transform:rotate(6deg);z-index:5;box-shadow:0 8px 18px -8px rgba(0,0,0,.6);pointer-events:none}
   /* zonas editables sobre la vista previa */
   .hs{touch-action:pan-y;position:absolute;border:2px dashed rgba(255,255,255,.55);border-radius:16px;background:transparent;z-index:3;cursor:pointer;animation:hsp 1.6s ease-in-out 3}
   .hs:hover,.hs:focus-within{border-color:var(--cy);background:rgba(var(--t-b1c74d-rgb,177,199,77),.10);animation:none}
@@ -179,6 +179,10 @@
   .ia button:disabled{opacity:.5}
   .ia-esp{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:20px;background:rgba(40,16,90,.82);color:#fff;border-radius:inherit;font-family:'Montserrat',system-ui,sans-serif}
   .ia-esp[hidden]{display:none}
+  .ia-demo{margin-top:12px;background:rgba(255,255,255,.1);border-radius:14px;padding:12px}
+  .ia-demo[hidden]{display:none}
+  .ia-demo p{margin:0 0 10px;font-size:.9rem;line-height:1.45}
+  .ia-wa{display:block;text-align:center;background:#25d366;color:#fff;font-weight:800;text-decoration:none;padding:13px;border-radius:999px}
   .ia-esp b{font-size:1.05rem}
   .ia-esp small{font-size:.8rem;opacity:.85}
   .ia-anim{display:flex;gap:10px;font-size:34px;margin-bottom:6px}
@@ -234,6 +238,7 @@
             <button type="button" class="ia-link" id="iaCambiar">Cambiar la idea</button>
           </div>
           <div class="ia-m" id="iaMsg" role="status"></div>
+          <div class="ia-demo" id="iaDemo" hidden><p><b>Esto es una demo y no tiene créditos de IA.</b> Para activar las invitaciones con temática en tu web, escribinos.</p><a class="ia-wa" id="iaDemoWa" target="_blank" rel="noopener" href="https://wa.me/5493435020970">Pedir créditos por WhatsApp</a></div>
         </div>
         <div class="btns wa-row">
           <button type="button" id="wimg" class="wa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm5.2 13.9c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.1 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.2.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>Enviar imagen</button>
@@ -249,7 +254,7 @@
     </div>
     <div class="stagewrap">
       <div class="box" id="box">
-        <span class="badge">Temática: Spiderman</span>
+        <span class="badge">Ejemplo: temática Spiderman generada con IA</span>
         <div class="frame"><canvas id="pv" width="720" height="1280"></canvas></div>
         <label class="hs hs-foto"><input type="file" id="foto" accept="image/*" title="Cambiar foto" /><span class="fhint off" id="fhint">📷 Subir foto</span></label>
         <div class="hs hs-nombre"><input type="text" id="nombre" maxlength="16" value="Caetano" aria-label="Nombre" autocomplete="off" /></div>
@@ -1012,9 +1017,30 @@
         }).catch(function () { mirar(reintento); });
       }, 4500);
     }
+    /* DEMO (sin cliente): las reservas de la demo viven en el navegador (demo/backend.js). Se cargan los datos del chico
+       y, al poner la temática, se avisa que la demo no tiene créditos con un botón a WhatsApp de tuweeb. No se llama a la IA. */
+    var WT = window.TEMA, ES_DEMO = !!(WT && WT.demoId && !WT.cliente);   /* ojo: acá TEMA es la temática (variable local) */
+    function avisoDemo() {
+      var t = ($('iaTem').value || '').trim(); if (t.length < 2) { dice('Escribí una temática (ej. Spiderman, princesas).', true); return; }
+      dice(''); var n = (WT && WT.demo && WT.demo.nombre) || '';
+      $('iaDemoWa').href = 'https://wa.me/5493435020970?text=' + encodeURIComponent('Hola! Probé las invitaciones con IA en mi demo' + (n ? ' de ' + n : '') + ' (temática: ' + t + ') y quiero activarlas en mi web.');
+      ver('iaDemo', true);
+    }
+    function cargarDemo(c) {
+      var B = window.DEMO_BACKEND;
+      if (!B) { $('iaCargar').disabled = false; dice('No se pudo leer la reserva. Recargá la página.', true); return; }
+      B.fetch(API + '?' + new URLSearchParams({ action: 'estado', codigo: c })).then(function (r) { return r.json(); }).then(function (j) {
+        $('iaCargar').disabled = false;
+        if (!j || !j.ok) { dice((j && j.mensaje) || 'No encontramos esa reserva. Revisá el código.', true); return; }
+        var x = j.data || {}; COD = x.codigo || c;
+        completar({ nombre: x.ninoNombre || '', edad: x.ninoEdad || '', fecha: x.fecha, inicio: x.inicio, fin: x.fin });
+        solo('iaTemF'); ver('iaDemo', false); dice('¡Listo, cargamos los datos de la reserva! Si querés una invitación con temática, escribila y tocá «Seguir».');
+      }).catch(function () { $('iaCargar').disabled = false; dice('No se pudo leer la reserva. Probá de nuevo.', true); });
+    }
     function cargar() {
       var c = ($('iaCod').value || '').trim(); if (!c) { dice('Escribí el código de tu reserva.', true); return; }
-      $('iaCargar').disabled = true; dice('Buscando tu reserva…'); solo('');
+      $('iaCargar').disabled = true; dice('Buscando tu reserva…'); solo(''); ver('iaDemo', false);
+      if (ES_DEMO) { cfgP.then(function () { cargarDemo(c); }); return; }
       ir('invIARevisar', { codigo: c }).then(function (d) {
         $('iaCargar').disabled = false; COD = d.codigo || c; completar(d.reserva); REIN = d.reintentos || null; TEMA = d.tematicaChat || d.tematica || ''; MSGS = [];
         if (d.motivo === 'en_proceso') { USADO = !!d.fondo; esperando(true); mirar(); return; }
@@ -1028,8 +1054,8 @@
     }
     $('iaCargar').addEventListener('click', cargar);
     $('iaCod').addEventListener('keydown', function (e) { if (e.key === 'Enter') cargar(); });
-    $('iaCrear').addEventListener('click', empezarCharla);
-    $('iaTem').addEventListener('keydown', function (e) { if (e.key === 'Enter') empezarCharla(); });
+    $('iaCrear').addEventListener('click', function () { if (ES_DEMO) avisoDemo(); else empezarCharla(); });
+    $('iaTem').addEventListener('keydown', function (e) { if (e.key === 'Enter') { if (ES_DEMO) avisoDemo(); else empezarCharla(); } });
     $('iaEnviar').addEventListener('click', function () { responder($('iaLibre').value); });
     $('iaLibre').addEventListener('keydown', function (e) { if (e.key === 'Enter') responder($('iaLibre').value); });
     $('iaGen').addEventListener('click', function () { generar(USADO); });
