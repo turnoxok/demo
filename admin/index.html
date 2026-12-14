@@ -149,8 +149,9 @@ function caja(){
     (s.cobList||[]).forEach(function(c){movs.push({f:c[0],m:c[1],n:s.n,id:s.id,o:'a mano'})});
     ((p&&p.caja)||[]).forEach(function(c){movs.push({f:c[0],m:c[1],n:s.n,id:s.id,o:'panel'})});
     var T=totDe(s),c=cobTot(s);
+    if(!esCli(s))return;
     if(T>0&&c<T)falta.push({n:s.n,id:s.id,t:T,c:c,f:T-c});
-    else if(!(T>0)&&(s.estado==='cliente'||s.estado==='postventa'))sinTot.push(s)});
+    else if(!(T>0))sinTot.push(s)});
   movs=movs.filter(function(x){return /^\d{4}-\d{2}/.test(x.f)&&x.m>0});
   var porMes={};movs.forEach(function(x){var k=x.f.slice(0,7);(porMes[k]=porMes[k]||[]).push(x)});
   var hoy=new Date(),meses=[];for(var i=0;i<12;i++){var d=new Date(hoy.getFullYear(),hoy.getMonth()-i,1);meses.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
@@ -291,14 +292,15 @@ function boxIA(s){
   box.cargar=function(){if(!cargado){cargado=true;cargar()}};return box}
 function cobTot(s){return (s.cobrado||0)+((s.pedido&&s.pedido.pagado)||0)}
 /* total de la venta: el monto cargado en «Venta y cobros» o, si no hay, el presupuesto que ve el cliente en su panel (no se anota dos veces) */
-function totDe(s){return s.acordado>0?s.acordado:((s.pedido&&s.pedido.total)||0)}
+function esCli(s){return s.estado==='cliente'||s.estado==='postventa'}
+function totDe(s){return s.acordado>0?s.acordado:(esCli(s)&&s.pedido&&s.pedido.total)||0}   /* el presupuesto del panel cuenta solo si ya es cliente (en «hablando» no hay nada aprobado) */
 function cuenta(l,t){var n=l.filter(function(r){return r.tipo===t}).length;return n?String(n):''}
 function ficha(id){
   app.replaceChildren(h('p',{class:'muted',style:'text-align:center;margin-top:3rem'},'Cargando…'));
   call('adminSalon',{id:id}).then(function(d){
     var s=d.salon,notas=d.notas,cobros=d.cobros,regs=d.registros||[],recargar=function(){ficha(id)};
     var i=SAL.map(function(x){return x.id}).indexOf(id);var cobradoTot=cobros.reduce(function(a,c){return a+c.monto},0);Object.assign(s,{cobrado:cobradoTot});if(i>=0)SAL[i]=Object.assign(SAL[i],s,{pedido:SAL[i].pedido});else SAL.push(s);
-    var p=(SAL[i>=0?i:SAL.length-1]).pedido;var panelTot=p?(p.pagado||0):0,todoTot=cobradoTot+panelTot,TOT=s.acordado>0?s.acordado:(p?(p.total||0):0);
+    var p=(SAL[i>=0?i:SAL.length-1]).pedido;var panelTot=p?(p.pagado||0):0,todoTot=cobradoTot+panelTot,TOT=s.acordado>0?s.acordado:(p&&(s.estado==='cliente'||s.estado==='postventa')?(p.total||0):0);
     var wa=s.w?h('a',{class:'btn sm line',target:'_blank',rel:'noopener',href:'https://wa.me/'+s.w},'WhatsApp'):null;
     var sel=h('select',{onchange:function(){var b=this,v=sel.value;run(b,function(){return call('adminSalonGuardar',{id:id,etapa:v}).then(recargar)})}},
       [['','Automática (según la demo)'],['hablando','Hablando'],['cliente','Cliente'],['descartado','Descartado']].map(function(o){return h('option',{value:o[0],selected:s.etapa===o[0]},o[1])}));
