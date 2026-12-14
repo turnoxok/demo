@@ -662,7 +662,8 @@ function resumenPed_(p) {
   var items = Object.keys(p.items || {}).map(function (k) { return calcItem_(p, k); }), conf = 0, rev = 0, tot = 0;
   items.forEach(function (i) { conf += i.confirmado; rev += i.revision; tot += i.total; });
   var pv = (p.venc || []).filter(function (v) { return !v.hecho; }).sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; })[0];
-  return { items: items.map(function (i) { return { k: i.k, estado: i.estado }; }), total: tot, pagado: conf, revision: rev, suspendida: !!(p.web && p.web.estado === 'suspendida'), proxVenc: pv ? { fecha: pv.fecha, concepto: pv.concepto, monto: pv.monto || 0 } : null };
+  var caja = (p.pagos || []).filter(function (g) { return g.estado === 'confirmado'; }).map(function (g) { return [String(g.conf || g.fecha || '').slice(0, 10), Number(g.monto) || 0]; });   // para la caja del admin: [fecha, monto] de cada pago confirmado
+  return { items: items.map(function (i) { return { k: i.k, estado: i.estado }; }), total: tot, pagado: conf, revision: rev, caja: caja, suspendida: !!(p.web && p.web.estado === 'suspendida'), proxVenc: pv ? { fecha: pv.fecha, concepto: pv.concepto, monto: pv.monto || 0 } : null };
 }
 function admin_(b) {
   var a = String(b.action || '');
@@ -685,6 +686,7 @@ function admin_(b) {
       var p2 = pedLeer_(id); if (!p2) return { ok: false, mensaje: 'Sin pedido.' };
       var g = (p2.pagos || []).filter(function (x) { return x.id === b.pagoId; })[0]; if (!g) return { ok: false, mensaje: 'Pago inexistente.' };
       if (['confirmado', 'rechazado', 'revision'].indexOf(b.estado) < 0) return { ok: false, mensaje: 'Estado inválido.' };
+      if (b.estado === 'confirmado' && g.estado !== 'confirmado') g.conf = new Date().toISOString();   // la caja lo cuenta en el mes en que se confirmó
       g.estado = b.estado; g.nota = texto_(b.nota, 200); if (b.monto != null && Number(b.monto) > 0) g.monto = Math.round(Number(b.monto));
       histAdd_(p2, 'Pago de ' + g.monto + ' (' + g.k + '): ' + b.estado);
       pedGuardar_(p2);
@@ -986,15 +988,15 @@ function estadoSalon_(r, vivas, ahora) {
   return { estado: dias <= 2 ? 'porvencer' : 'enviada', dias: dias };
 }
 function crmCobrado_() {
-  var h = libro_().getSheetByName('Cobros'), m = {}; if (!h || h.getLastRow() < 2) return m;
-  h.getRange(2, 1, h.getLastRow() - 1, 4).getValues().forEach(function (r) { var k = String(r[0]); m[k] = (m[k] || 0) + (Number(r[3]) || 0); }); return m;
+  var h = libro_().getSheetByName('Cobros'), m = {}, l = {}; m.__l = l; if (!h || h.getLastRow() < 2) return m;
+  h.getRange(2, 1, h.getLastRow() - 1, 4).getValues().forEach(function (r) { var k = String(r[0]), mo = Number(r[3]) || 0; m[k] = (m[k] || 0) + mo; (l[k] = l[k] || []).push([String(iso_(r[2]) || '').slice(0, 10), mo]); }); return m;
 }
 function crmSalones_() {
   var base = crmLeer_(), ix = indice_(), vivas = {}, peds = {}, ahora = new Date().getTime();
   ix.forEach(function (d) { vivas[d.id] = d; });
   var fs = carp_(CARP_PEDIDOS).getFiles(); while (fs.hasNext()) { var f = fs.next(); try { var p = JSON.parse(f.getBlob().getDataAsString()); peds[p.id] = resumenPed_(p); } catch (e) {} }
   var rows = crmEnlazar_(base, ix, peds), cob = crmCobrado_();
-  return rows.map(function (r) { var e = estadoSalon_(r, vivas, ahora); r.estado = e.estado; r.dias = e.dias; r.demoVivo = !!vivas[r.demo]; r.pedido = peds[r.demo] || null; r.cobrado = cob[r.id] || 0; return r; });
+  return rows.map(function (r) { var e = estadoSalon_(r, vivas, ahora); r.estado = e.estado; r.dias = e.dias; r.demoVivo = !!vivas[r.demo]; r.pedido = peds[r.demo] || null; r.cobrado = cob[r.id] || 0; r.cobList = (cob.__l || {})[r.id] || []; return r; });
 }
 function crmFila_(id) { var base = crmLeer_(), r = base.rows.filter(function (x) { return x.id === id; })[0]; return r ? { h: base.h, r: r, base: base } : null; }
 /** Se corre una sola vez a mano desde el editor: pide el permiso para leer la planilla y deja las filas ordenadas. */
