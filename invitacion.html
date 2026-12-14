@@ -540,6 +540,26 @@
     c.fillStyle = g; c.fillRect(x0, y0, x1 - x0, y1 - y0);
   }
 
+  /* Logo de cada demo (o del cliente): nube blanca en 3D arriba (tapa el logo que trae el fondo provisorio) y el logo adentro, que entra con rebote.
+     Sin logo cargado (TEMA.logo) queda el fondo tal cual. */
+  function nube(c) {
+    var bumps = [[165, 320, 92], [285, 235, 115], [425, 180, 128], [565, 158, 128], [705, 182, 126], [835, 238, 112], [945, 322, 86]];
+    function forma(dy) { c.beginPath(); rr(c, 75, 255 + dy, 930, 178, 89); bumps.forEach(function (b) { c.moveTo(b[0] + b[2], b[1] + dy); c.arc(b[0], b[1] + dy, b[2], 0, 7); }); }
+    c.save(); c.shadowColor = 'rgba(40,10,90,.35)'; c.shadowBlur = 40; c.shadowOffsetY = 18; forma(10); c.fillStyle = '#d9d3f0'; c.fill(); c.restore();
+    var g = c.createLinearGradient(0, 0, 0, 450); g.addColorStop(0, '#ffffff'); g.addColorStop(.7, '#fbf9ff'); g.addColorStop(1, '#e6e0f7');
+    forma(0); c.fillStyle = g; c.fill();
+    c.save(); forma(0); c.clip(); var hl = c.createRadialGradient(470, 150, 20, 470, 150, 420); hl.addColorStop(0, 'rgba(255,255,255,.95)'); hl.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = hl; c.fillRect(60, 0, 960, 460); c.restore();
+  }
+  function logoSalon(c, t, Q) {
+    if (!(window.TEMA && TEMA.logo) || !(LOGO.complete && LOGO.naturalWidth)) return;
+    nube(c);
+    var a = Q ? 1 : outBack(prog(t, 0, .8)); if (a <= .001) return;
+    var ar = LOGO.naturalWidth / LOGO.naturalHeight, lh = 230, lw = lh * ar; if (lw > 680) { lw = 680; lh = lw / ar; }
+    var st = sticker(lw, lh), cy = 300;
+    c.save(); c.translate(540, cy); c.scale(a, a); c.shadowColor = 'rgba(40,10,90,.25)'; c.shadowBlur = 18; c.shadowOffsetY = 8;
+    c.drawImage(st, -lw / 2 - st.pad, -lh / 2 - st.pad); c.shadowColor = 'transparent'; c.drawImage(LOGO, -lw / 2, -lh / 2, lw, lh); c.restore();
+  }
+
   // silueta blanca que acompaña la forma de las letras (como un sticker recortado)
   var STK = null;
   function sticker(lw, lh) {
@@ -770,6 +790,7 @@
     var z = Q ? 1 : 1 + .045 * Math.sin(Math.PI * clamp(tAbs / DUR, 0, 1));
     c.save(); c.translate(W / 2, 860); c.scale(z, z); c.translate(-W / 2, -860);
     drawBG(c, tAbs);
+    logoSalon(c, t, Q);
     if (t < 0) { c.restore(); c.restore(); return; }
 
     // estrellas del fondo que titilan
