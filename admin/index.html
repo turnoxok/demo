@@ -150,25 +150,26 @@ function caja(){
     ((p&&p.caja)||[]).forEach(function(c){movs.push({f:c[0],m:c[1],n:s.n,id:s.id,o:'panel'})});
     var T=totDe(s),c=cobTot(s);
     if(!esCli(s))return;
-    if(T>0&&c<T)falta.push({n:s.n,id:s.id,t:T,c:c,f:T-c});
+    var rv=(p&&p.revision)||0;
+    if(T>0&&c<T)falta.push({n:s.n,id:s.id,t:T,c:c,f:T-c,rv:Math.min(rv,T-c)});
     else if(!(T>0))sinTot.push(s)});
   movs=movs.filter(function(x){return /^\d{4}-\d{2}/.test(x.f)&&x.m>0});
   var porMes={};movs.forEach(function(x){var k=x.f.slice(0,7);(porMes[k]=porMes[k]||[]).push(x)});
   var hoy=new Date(),meses=[];for(var i=0;i<12;i++){var d=new Date(hoy.getFullYear(),hoy.getMonth()-i,1);meses.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
   Object.keys(porMes).forEach(function(k){if(meses.indexOf(k)<0)meses.push(k)});meses.sort().reverse();var pri=Object.keys(porMes).sort()[0];if(pri)meses=meses.filter(function(k,i){return i===0||k>=pri});
-  var suma=function(l){return l.reduce(function(t,x){return t+x.m},0)},totFalta=falta.reduce(function(t,x){return t+x.f},0);
+  var suma=function(l){return l.reduce(function(t,x){return t+x.m},0)},totFalta=falta.reduce(function(t,x){return t+x.f},0),totRev=falta.reduce(function(t,x){return t+x.rv},0);
   var nomMes=function(k){return MES[+k.slice(5,7)-1]+' '+k.slice(0,4)};
   var fila=function(a,b,extra){return h('div',{style:'display:flex;justify-content:space-between;gap:.6rem;padding:.45rem 0;border-bottom:1px solid rgba(255,255,255,.08)'+(extra||'')},a,b)};
   var mesesEl=meses.map(function(k,i){var l=(porMes[k]||[]).slice().sort(function(a,b){return a.f<b.f?1:-1}),tot=suma(l);
     var det=l.map(function(x){return fila(h('span',{class:'small'},x.f.slice(8,10)+'/'+x.f.slice(5,7)+' · ',h('a',{href:'#',style:'color:inherit',onclick:function(e){e.preventDefault();ficha(x.id)}},x.n),h('span',{class:'muted'},' · '+x.o)),h('b',{class:'small'},money(x.m)))});
     return h('details',{class:'acc',open:i===0?'':null},h('summary',null,h('b',null,nomMes(k)[0].toUpperCase()+nomMes(k).slice(1)),h('span',{class:'muted small'},money(tot)+(l.length?' · '+l.length+(l.length===1?' cobro':' cobros'):''))),h('div',{class:'cuerpo'},det.length?det:h('p',{class:'muted small'},'Sin cobros este mes.')))});
-  var faltaEl=falta.sort(function(a,b){return b.f-a.f}).map(function(x){return fila(h('a',{href:'#',style:'color:inherit',onclick:function(e){e.preventDefault();ficha(x.id)}},x.n),h('span',{class:'small'},'cobrado '+money(x.c)+' de '+money(x.t)+' · falta ',h('b',null,money(x.f))))});
+  var faltaEl=falta.sort(function(a,b){return b.f-a.f}).map(function(x){return fila(h('a',{href:'#',style:'color:inherit',onclick:function(e){e.preventDefault();ficha(x.id)}},x.n),h('span',{class:'small',style:'text-align:right'},'cobrado '+money(x.c)+' de '+money(x.t)+' · falta ',h('b',null,money(x.f)),x.rv>0?h('span',{class:'pill warn',style:'margin-left:.3rem'},money(x.rv)+' para aprobar'):null))});
   var k0=meses[0];
   app.replaceChildren(h('button',{class:'btn sm line vol',onclick:lista},'← Volver'),
     h('div',{class:'card'},h('h3',{class:'sec',style:'margin-top:0'},'Caja'),
       h('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin:.4rem 0 .2rem'},
         h('div',null,h('span',{class:'muted small'},'Cobrado en '+nomMes(k0)),h('div',{style:'font-size:1.5rem;font-weight:800'},money(suma(porMes[k0]||[])))),
-        h('div',null,h('span',{class:'muted small'},'Falta cobrar (todos los proyectos)'),h('div',{style:'font-size:1.5rem;font-weight:800'},money(totFalta))))),
+        h('div',null,h('span',{class:'muted small'},'Falta cobrar (todos los proyectos)'),h('div',{style:'font-size:1.5rem;font-weight:800'},money(totFalta)),totRev>0?h('span',{class:'small',style:'color:#ffcf6b'},'de eso, '+money(totRev)+' en comprobantes para aprobar'):null))),
     h('div',{class:'card',style:'margin-top:.7rem'},h('h3',{class:'sec',style:'margin-top:0'},'Falta cobrar'),faltaEl.length?faltaEl:h('p',{class:'muted small'},'No falta cobrar nada.'),
       sinTot.length?h('p',{class:'ayuda',style:'margin-top:.6rem'},'Sin total cargado (no entran en «falta»): ',sinTot.map(function(s){return s.n}).join(', '),'. Cargalo en su «Venta y cobros» o en el presupuesto de su panel.'):null),
     h('h3',{class:'sec'},'Mes a mes'),h('div',null,mesesEl))}
