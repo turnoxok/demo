@@ -100,6 +100,10 @@ T.escHsl=function(h,s,l){if(!FAM)return null;h=((h%360)+360)%360;if(s<.35||l<.12
   var f=h>=240&&h<300?FAM[0]:(h>=300||h<25)?FAM[1]:h>=175&&h<240?FAM[2]:FAM[3];
   if(f[1]<.12)return[f[0],f[1],Math.min(.95,Math.max(.12,l+(f[2]-.5)*.3))];return[f[0],Math.min(1,Math.max(.35,f[1]*(.55+.45*s))),Math.min(.95,Math.max(.14,l+(f[2]-.5)*.35))]};
 T.colorear=function(c,url){if(T.sinRecolor||!mapa||!c||!c.getHSL||/#logo[.]svg/.test(url||''))return c;var q={h:0,s:0,l:0};c.getHSL(q,'srgb');var r=T.escHsl(q.h*360,q.s,q.l);if(r)c.setHSL(r[0]/360,r[1],r[2],'srgb');return c};
+/* globos: todos los colores de juego toman la marca (los verdes también, al secundario), así cada racimo queda con los colores del salón */
+T.colorearGlobo=function(c){if(T.sinRecolor||!mapa||!FAM||!c||!c.getHSL)return c;var q={h:0,s:0,l:0};c.getHSL(q,'srgb');var h=q.h*360;if(q.s<.3||q.l<.12||q.l>.93)return c;
+  var f=h>=240&&h<300?FAM[0]:(h>=300||h<25)?FAM[1]:h>=175&&h<240?FAM[2]:h>=60&&h<175?FAM[1]:FAM[3];
+  var r=f[1]<.12?[f[0],f[1],Math.min(.95,Math.max(.12,q.l+(f[2]-.5)*.3))]:[f[0],Math.min(1,Math.max(.35,f[1]*(.55+.45*q.s))),Math.min(.95,Math.max(.14,q.l+(f[2]-.5)*.35))];c.setHSL(r[0]/360,r[1],r[2],'srgb');return c};
 T.hexEscena=function(x){var h=limpio(x);if(!h||!mapa)return x;var o=toHsl(h),r=T.escHsl(o[0],o[1],o[2]);return r?'#'+toHex(r[0],r[1],r[2]):x};
 /* primera visita: la página ya armó sus constantes de color (menú, barra, cursor…) con el verde original antes de conocer la marca; acá se corrigen una sola vez */
 T.tarde=false;T.recolorear=function(l){if(!T.tarde||!mapa)return;T.tarde=false;l.forEach(function(p){if(p&&p[0]&&typeof p[0][p[1]]==='string')p[0][p[1]]=T.hex(p[0][p[1]])})};

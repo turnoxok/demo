@@ -5096,7 +5096,7 @@ function SceneObjectLight({ data }) {
 function BalloonsBody({ data, fade }) {
   const n = Math.max(1, Math.min(12, Math.round(data.bCount ?? 5)));
   const R = data.bSize ?? 0.32, L = data.bLen ?? 1.9, spread = ((data.bSpread ?? 16) * Math.PI) / 180, sway = data.bSway ?? 1, tail = data.bTail ?? 0.6;
-  const cols = data.bColors &amp;&amp; data.bColors.length ? data.bColors : ["#FFB719", "#FF6A00", "#CB000F", "#A60064", "#9379D3", "#709749", "#0071CE"];
+  const cols = (data.bColors &amp;&amp; data.bColors.length ? data.bColors : ["#FFB719", "#FF6A00", "#CB000F", "#A60064", "#9379D3", "#709749", "#0071CE"]).map(function (c) { return window.TEMA &amp;&amp; TEMA.colorearGlobo &amp;&amp; !data.colorFijo ? "#" + TEMA.colorearGlobo(new THREE.Color(c)).getHexString() : c; });   // globos con los colores de la marca
   const geo = useMemo(() =&gt; {
     const pts = [];
     for (let i = 0; i &lt;= 26; i++) { const a = (i / 26) * Math.PI; pts.push(new THREE.Vector2(Math.max(0.0001, R * Math.sin(a) * (1 - 0.13 * Math.cos(a))), -R * 1.2 * Math.cos(a))); }
@@ -5296,7 +5296,7 @@ function buildBricksModel(d, fade, ghost) {
     const p = C[b.p], f = brFoot(p, b.r);
     if (!meshes[b.p]) { const im = new THREE.InstancedMesh(geoFor(b.p), mat, bodyCount[b.p]); im.castShadow = true; im.receiveShadow = true; im._k = 0; meshes[b.p] = im; group.add(im); }
     const im = meshes[b.p], base = new THREE.Matrix4().makeTranslation(b.x + f[0] / 2 - cx, b.y * HL, b.z + f[1] / 2 - cz).multiply(tmpR.makeRotationY(b.r * Math.PI / 2));
-    const idx = im._k++; col.set(b.c); col.offsetHSL(0, 0, (rnd(b.x, b.y, b.z) - 0.5) * 0.045); im.setColorAt(idx, col);
+    const idx = im._k++; col.set(b.c); if (window.TEMA &amp;&amp; !d.colorFijo) TEMA.colorear(col); col.offsetHSL(0, 0, (rnd(b.x, b.y, b.z) - 0.5) * 0.045); im.setColorAt(idx, col);
     entries.push({ im, idx, i, base });
     if (lvl &gt;= 1 &amp;&amp; (p.k === "box" || p.k === "cil") &amp;&amp; p.top) {
       for (let x = 0; x &lt; f[0]; x++) for (let z = 0; z &lt; f[1]; z++) {
@@ -5308,7 +5308,7 @@ function buildBricksModel(d, fade, ghost) {
   if (studs.length) {
     const sr = Math.min(0.4, Math.max(0.12, d.brStud ?? 0.26)), ss = lvl === 2 ? 14 : 7; const sg = merge([new THREE.CylinderGeometry(sr * 0.92, sr, 0.14, ss, 1, true).translate(0, 0.07, 0), new THREE.CircleGeometry(sr * 0.92, ss).rotateX(-Math.PI / 2).translate(0, 0.14, 0)]); geos.push(sg);
     const im = new THREE.InstancedMesh(sg, mat, studs.length); im.castShadow = false; im.receiveShadow = true; group.add(im);
-    studs.forEach((s, k) =&gt; { col.set(s.c); col.offsetHSL(0, 0, (rnd(s.px, s.py, s.pz) - 0.5) * 0.045); im.setColorAt(k, col); entries.push({ im, idx: k, i: s.i, base: new THREE.Matrix4().makeTranslation(s.px, s.py, s.pz) }); });
+    studs.forEach((s, k) =&gt; { col.set(s.c); if (window.TEMA &amp;&amp; !d.colorFijo) TEMA.colorear(col); col.offsetHSL(0, 0, (rnd(s.px, s.py, s.pz) - 0.5) * 0.045); im.setColorAt(k, col); entries.push({ im, idx: k, i: s.i, base: new THREE.Matrix4().makeTranslation(s.px, s.py, s.pz) }); });
   }
   const ims = new Set(entries.map((e) =&gt; e.im));
   ims.forEach((im) =&gt; { if (im.instanceColor) im.instanceColor.needsUpdate = true; });
@@ -8210,7 +8210,7 @@ function App() {
 
 </textarea>
 
-<script src="./tema.js?v=64"></script>
+<script src="./tema.js?v=66"></script>
 <script type="importmap">
 {
   "imports": {
