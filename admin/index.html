@@ -436,8 +436,17 @@ function ajustes(){
     gbox.replaceChildren(h('h3',{class:'sec',style:'margin-top:0'},'Permiso de GitHub'),
       h('p',{class:'muted small'},e.configurado?'Conectado con la cuenta «'+e.usuario+'». Con esto se crean solos los sitios de los clientes. El código queda guardado en el sistema y no se muestra.':'Todavía no está conectado. Con este permiso el admin crea solo el sitio de cada cliente, sin que tengas que entrar a GitHub.'),
       h('div',{style:'margin:.6rem 0'},gt),gb,e.configurado?h('div',{class:'acts'},h('button',{class:'btn sm line',style:'color:var(--bad)',type:'button',onclick:function(){var b=this;if(!confirm('¿Desconectar GitHub? Dejan de crearse solos los sitios nuevos.'))return;run(b,function(){return call('adminGithubQuitar').then(pintarGh)})}},'Desconectar')):null)}
+  /* Planes que ven las demos en Panel → Mi web: nombre, precio y descripción (la seña es la mitad). A quien ya eligió un plan no le cambia el precio. */
+  var pbox=h('div',{class:'card',style:'margin-top:1rem'},h('h3',{class:'sec',style:'margin-top:0'},'Planes de «Mi web»'),h('p',{class:'muted small'},'Cargando…'));
+  function pintarPlanes(P){var K=['logo','marca','salon'],E={};
+    var filas=K.map(function(k){var c=P[k]||{};E[k]={n:h('input',{type:'text',value:c.nombre||'',maxlength:'60','aria-label':'Nombre'}),t:h('input',{type:'text',inputmode:'numeric',value:c.total||'','aria-label':'Precio'}),d:h('textarea',{rows:'3',maxlength:'400','aria-label':'Descripción'},c.desc||'')};
+      return h('div',{style:'margin:.8rem 0;padding-top:.8rem;border-top:1px solid rgba(255,255,255,.08)'},h('label',{class:'field'},h('span',null,'Nombre'),E[k].n),h('label',{class:'field'},h('span',null,'Precio (la seña es la mitad)'),E[k].t),h('label',{class:'field'},h('span',null,'Descripción'),E[k].d))});
+    var pb=h('button',{class:'btn block'},'Guardar planes');
+    pb.onclick=function(){var x={};K.forEach(function(k){x[k]={nombre:E[k].n.value,total:E[k].t.value,desc:E[k].d.value}});run(pb,function(){return call('adminPlanesGuardar',{planes:x}).then(function(d){toast('Guardado. Ya lo ven las demos en Mi web.','ok');pintarPlanes(d)})})};
+    pbox.replaceChildren(h('h3',{class:'sec',style:'margin-top:0'},'Planes de «Mi web»'),h('p',{class:'muted small'},'Lo que ven las demos en su panel, en «Mi web», para elegir y pagar. Si cambiás un precio, a quien ya eligió un plan le queda el precio que tenía.'),filas,pb)}
+  call('adminPlanes').then(pintarPlanes).catch(function(e){if(e.message!=='sesion')pbox.replaceChildren(h('p',{class:'empty'},e.message))});
   call('adminGithubEstado').then(pintarGh).catch(function(e){if(e.message!=='sesion')gbox.replaceChildren(h('p',{class:'empty'},e.message))});
-  app.replaceChildren(h('button',{class:'btn sm line vol',onclick:lista},'← Volver'),f,gbox,f2);
+  app.replaceChildren(h('button',{class:'btn sm line vol',onclick:lista},'← Volver'),pbox,f,gbox,f2);
 }
 
 /* Link directo al editor de un salón (?ed=<demo>): si ya hay sesión se abre el editor con guardar y publicar; si no, se pide la clave y se vuelve solo. */

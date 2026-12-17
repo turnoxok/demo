@@ -463,6 +463,30 @@ var PRODUCTOS = {
   salon:  { nombre: 'Tu salón en 3D', total: 720000, sena: 360000, modo: 'sena', plan: true, detalle: 'Seña para arrancar y saldo contra entrega.' },
   dominio:{ nombre: 'Dominio con otra terminación (primer año)', total: 43000, sena: 43000, modo: 'anual', detalle: 'El .com del primer año va incluido en el plan. Otras terminaciones: $43.000 por año, se abona junto con la seña.' }
 };
+PRODUCTOS.logo.desc = 'Tu logo con volumen y una animación 3D a su alrededor, con tus combos y reservas online. Se entrega en 24 a 48 hs.';
+PRODUCTOS.marca.desc = 'Tu logo en 3D, un personaje de tu marca y elementos de tu temática, en un recorrido animado que los chicos van a querer ver una y otra vez.';
+PRODUCTOS.salon.desc = 'Recreamos tu salón en 3D, con tus juegos y espacios, o creamos un mundo a medida de tu marca. Los papás lo recorren desde el celu antes de reservar.';
+var PLANES_K = ['logo', 'marca', 'salon'];
+/** Catálogo con lo que Ronaldo cargó en Ajustes del admin (nombre, precio y descripción de los 3 planes; la seña es la mitad). */
+function prods_() {
+  var o = {}; try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty('planes') || '{}'); } catch (e) {}
+  var r = {}; Object.keys(PRODUCTOS).forEach(function (k) { var b = PRODUCTOS[k], x = o[k] || {}, c = {}; Object.keys(b).forEach(function (q) { c[q] = b[q]; });
+    if (x.nombre) c.nombre = x.nombre; if (x.desc) c.desc = x.desc; if (Number(x.total) > 0) { c.total = Math.round(Number(x.total)); c.sena = Math.round(c.total / 2); } r[k] = c; });
+  return r;
+}
+/** Ajustes → planes: antes de cambiar precios se deja anotado en cada pedido el precio con el que lo pidió, así no le cambia a quien ya eligió. */
+function planesGuardar_(b) {
+  var o = {}, l = b && b.planes || {};
+  for (var i = 0; i < PLANES_K.length; i++) { var k = PLANES_K[i], x = l[k] || {}, t = Math.round(Number(String(x.total || '').replace(/[^\d]/g, '')));
+    if (!(t >= 1000 && t <= 100000000)) return { ok: false, mensaje: 'Revisá el precio de «' + (x.nombre || PRODUCTOS[k].nombre) + '».' };
+    o[k] = { nombre: texto_(x.nombre, 60) || PRODUCTOS[k].nombre, total: t, desc: texto_(x.desc, 400) }; }
+  var P = prods_(), fs = carp_(CARP_PEDIDOS).getFiles();
+  while (fs.hasNext()) { var f = fs.next(); try { var p = JSON.parse(f.getBlob().getDataAsString()), cambio = false;
+    Object.keys(p.items || {}).forEach(function (k) { var it = p.items[k]; if (P[k] && !(Number(it.total) > 0)) { it.total = P[k].total; it.sena = P[k].sena; cambio = true; } });
+    if (cambio) f.setContent(JSON.stringify(p)); } catch (e) {} }
+  PropertiesService.getScriptProperties().setProperty('planes', JSON.stringify(o));
+  return { ok: true, data: prods_() };
+}
 function carp_(n) { var it = DriveApp.getFoldersByName(n); return it.hasNext() ? it.next() : DriveApp.createFolder(n); }
 function sha_(t) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t).map(function (b) { return ('0' + (b < 0 ? b + 256 : b).toString(16)).slice(-2); }).join(''); }
 function idOk_(id) { id = String(id || '').toLowerCase(); return /^[a-z0-9][a-z0-9-]{2,29}$/.test(id) ? id : ''; }
@@ -479,8 +503,8 @@ function slug_(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, 
 function itemAcordado_(crm) { return { estado: 'pedido', creado: new Date().toISOString(), acuerdo: { total: crm.acordado, sena: crm.sena > 0 ? crm.sena : crm.acordado } }; }
 /** Cuánto va pagado, cuánto falta y qué se sugiere pagar ahora, por producto. */
 function calcItem_(ped, k) {
-  var pr = PRODUCTOS[k], it = ped.items[k], conf = 0, rev = 0, ac = it.acuerdo || {};
-  var total = Number(ac.total) > 0 ? Number(ac.total) : pr.total, sena = Number(ac.sena) > 0 ? Number(ac.sena) : pr.sena, cuota = Number(ac.cuota) > 0 ? Number(ac.cuota) : 0;
+  var pr = prods_()[k], it = ped.items[k], conf = 0, rev = 0, ac = it.acuerdo || {};
+  var total = Number(ac.total) > 0 ? Number(ac.total) : Number(it.total) > 0 ? Number(it.total) : pr.total, sena = Number(ac.sena) > 0 ? Number(ac.sena) : Number(it.sena) > 0 ? Number(it.sena) : pr.sena, cuota = Number(ac.cuota) > 0 ? Number(ac.cuota) : 0;
   (ped.pagos || []).forEach(function (g) { if (g.k !== k) return; if (g.estado === 'confirmado') conf += g.monto; else if (g.estado === 'revision') rev += g.monto; });
   var entregado = it.estado === 'entregado', falta = Math.max(0, total - conf), sug = 0;
   if (pr.modo === 'anual') sug = Math.max(0, falta - rev);
@@ -527,7 +551,7 @@ function pedPublico_(id, ped, demo) {
     venta: (crm && crm.acordado > 0) ? { acordado: crm.acordado, resumen: crm.resumen, cobrado: crm.cobros.reduce(function (t, c) { return t + c.monto; }, 0) } : null,   // lo acordado en el admin: Mi web lo muestra aunque no haya productos cargados
     personalizada: !!demo.personalizada, cliente: !!demo.repo,
     web: (ped.web && ped.web.estado) || 'activa', venc: (ped.venc || []).map(function (v) { return { id: v.id, concepto: v.concepto, fecha: v.fecha, monto: v.monto || 0, hecho: !!v.hecho }; }),
-    transferencia: { alias: t.alias || '', titular: t.titular || '', banco: t.banco || '', cbu: t.cbu || '', nota: t.nota || '', mp: t.mp === undefined ? MP_LINK : t.mp }, catalogo: PRODUCTOS };
+    transferencia: { alias: t.alias || '', titular: t.titular || '', banco: t.banco || '', cbu: t.cbu || '', nota: t.nota || '', mp: t.mp === undefined ? MP_LINK : t.mp }, catalogo: prods_() };
 }
 function avisoDueno_(asunto, cuerpo) { try { var d = Session.getEffectiveUser().getEmail(); if (d) MailApp.sendEmail({ to: d, subject: asunto, body: cuerpo + '\n\nAdmin: ' + SITIO + 'admin/' }); } catch (e) {} }
 
@@ -547,7 +571,7 @@ function pedidoGuardar_(b) {
     var tienePlan = Object.keys(ped.items).some(function (k) { return PRODUCTOS[k] && PRODUCTOS[k].plan; });
     if (!plan && !tienePlan) return { ok: false, mensaje: 'Elegí un plan.' };
     ped.nombre = demo.nombre; ped.email = demo.email; ped.whatsapp = demo.whatsapp || '';
-    if (plan && !tienePlan) { ped.items[plan] = { estado: 'pedido', creado: new Date().toISOString() }; nuevos.push(PRODUCTOS[plan].nombre); }
+    if (plan && !tienePlan) { var PP = prods_(); ped.items[plan] = { estado: 'pedido', creado: new Date().toISOString(), total: PP[plan].total, sena: PP[plan].sena }; nuevos.push(PP[plan].nombre); }
     if (dm) {
       ped.dominio = dm;
       if (/\.com$/.test(dm)) { if (ped.items.dominio && !(ped.pagos || []).some(function (g) { return g.k === 'dominio'; })) delete ped.items.dominio; }
@@ -799,6 +823,8 @@ function admin_(b) {
     var gs = PropertiesService.getScriptProperties(); gs.setProperty('ghToken', tk); gs.setProperty('ghUser', login);
     return { ok: true, data: { configurado: true, usuario: login } };
   }
+  if (a === 'adminPlanes') return { ok: true, data: prods_() };
+  if (a === 'adminPlanesGuardar') return planesGuardar_(b);
   if (a === 'adminConfig') {
     var mp = String(b.mp || '').trim(), c = { alias: texto_(b.alias, 60), titular: texto_(b.titular, 80), banco: texto_(b.banco, 60), cbu: texto_(b.cbu, 40), nota: texto_(b.nota, 200), mp: /^https:\/\/[^\s<>"]{8,200}$/.test(mp) ? mp : '' };
     PropertiesService.getScriptProperties().setProperty('transfer', JSON.stringify(c)); return { ok: true, data: c };

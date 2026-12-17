@@ -558,6 +558,8 @@ const PROD_INFO = {
   dominio: { t: 'Dominio con otra terminación', d: '', p: '$43.000 por año' }
 };
 const PLANES = ['logo', 'marca', 'salon'];
+/* nombre, precio y descripción de los planes: los carga Ronaldo en Ajustes del admin y llegan en ped.catalogo */
+function aplicarCatalogo(cat) { if (!cat) return; PLANES.forEach(k => { const c = cat[k]; if (!c) return; if (c.nombre) PROD_INFO[k].t = c.nombre; if (c.desc) PROD_INFO[k].d = c.desc; if (c.total > 0) PROD_INFO[k].p = money(c.total); }); }
 const esCom = d => /\.com$/.test(d || '');
 const notasPlanes = () => h('div', { class: 'small muted', style: 'margin:.8rem 0' },
   h('p', { style: 'margin:.2rem 0' }, 'Todos los planes incluyen dominio .com gratis el primer año. Otras terminaciones (.com.ar, .ar, etc.): $43.000 por año.'),
@@ -718,7 +720,7 @@ function pantallaPedido(main, ped) {
 /* Aviso en Mi web cuando el sitio fue personalizado a medida (se publica desde el editor): los cambios futuros se hacen con tuweeb */
 const avisoPersonalizada = ped => ped && ped.personalizada ? h('div', { class: 'card', style: 'margin:.6rem 0' }, h('b', null, 'Tu web es personalizada'), h('p', { class: 'small muted', style: 'margin:.3rem 0 0' }, 'Es una web hecha a tu medida. Para cambiarle algo (el 3D, textos, fotos), escribinos y lo hacemos nosotros: así no se rompe nada.')) : '';
 async function vWebDemo(main) {
-  cargando(main); let ped; try { ped = await fabrica('pedido', { id: TEMA.demoId }, true); } catch (e) { main.replaceChildren(h('p', { class: 'empty' }, e.message), h('button', { class: 'btn soft', onclick: () => vWebDemo(main) }, 'Reintentar')); return; }
+  cargando(main); let ped; try { ped = await fabrica('pedido', { id: TEMA.demoId }, true); aplicarCatalogo(ped && ped.catalogo); } catch (e) { main.replaceChildren(h('p', { class: 'empty' }, e.message), h('button', { class: 'btn soft', onclick: () => vWebDemo(main) }, 'Reintentar')); return; }
   if (ped.items.length) return pantallaPedido(main, ped);
   if (TEMA.cliente) return main.replaceChildren(h('div', { class: 'bar' }, h('h2', null, 'Mi web'), h('span', { class: 'chip confirmada' }, 'Activa')),
     h('p', { class: 'muted small', style: 'margin:.4rem 0 .8rem' }, ped.pagos.length || (ped.venc || []).length ? 'Tu sitio está publicado y funcionando. Acá ves los pagos y vencimientos que cargó tuweeb.' : 'Tu sitio está publicado y funcionando. Acá van a aparecer tus pagos y vencimientos.'), avisoPersonalizada(ped), ...bloquePresupuesto(ped),
