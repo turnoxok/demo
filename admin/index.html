@@ -443,7 +443,7 @@ function ajustes(){
       return h('div',{style:'margin:.8rem 0;padding-top:.8rem;border-top:1px solid rgba(255,255,255,.08)'},h('label',{class:'field'},h('span',null,'Nombre'),E[k].n),h('label',{class:'field'},h('span',null,'Precio (la seña es la mitad)'),E[k].t),h('label',{class:'field'},h('span',null,'Descripción'),E[k].d))});
     var pb=h('button',{class:'btn block'},'Guardar planes');
     pb.onclick=function(){var x={};K.forEach(function(k){x[k]={nombre:E[k].n.value,total:E[k].t.value,desc:E[k].d.value}});run(pb,function(){return call('adminPlanesGuardar',{planes:x}).then(function(d){toast('Guardado. Ya lo ven las demos en Mi web.','ok');pintarPlanes(d)})})};
-    pbox.replaceChildren(h('h3',{class:'sec',style:'margin-top:0'},'Planes de «Mi web»'),h('p',{class:'muted small'},'Lo que ven las demos en su panel, en «Mi web», para elegir y pagar. Si cambiás un precio, a quien ya eligió un plan le queda el precio que tenía.'),filas,pb)}
+    pbox.replaceChildren(h('h3',{class:'sec',style:'margin-top:0'},'Planes de «Mi web»'),h('p',{class:'muted small'},'Lo que ven las demos en su panel, en «Mi web», para elegir y pagar. Si cambiás un precio, a quien ya eligió un plan le queda el precio que tenía.'),h('div',null,filas),pb)}
   call('adminPlanes').then(pintarPlanes).catch(function(e){if(e.message!=='sesion')pbox.replaceChildren(h('p',{class:'empty'},e.message))});
   call('adminGithubEstado').then(pintarGh).catch(function(e){if(e.message!=='sesion')gbox.replaceChildren(h('p',{class:'empty'},e.message))});
   app.replaceChildren(h('button',{class:'btn sm line vol',onclick:lista},'← Volver'),pbox,f,gbox,f2);
