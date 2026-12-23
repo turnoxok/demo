@@ -71,7 +71,7 @@ let pcRefrescoT = 0;
 function pcPedirRefresco() { clearTimeout(pcRefrescoT); pcRefrescoT = setTimeout(() => { if (!sheetEl && S.user && document.visibilityState === 'visible') refrescar(); }, 250); }
 function pcFresco(k, a, d) {
   const m = pcMapa(), e = m[k];
-  if (e && e.cargando) return;
+  if (e && e.cargando) return Promise.resolve(JSON.parse(JSON.stringify(e.v)));   /* quien espera un .then/.catch no se rompe */
   if (e) e.cargando = true;
   return llamar(a, d).then(v => { const viejo = e ? JSON.stringify(e.v) : null, nuevo = JSON.stringify(v); m[k] = { v, t: Date.now() }; pcGuardar(); if (viejo !== null && viejo !== nuevo) pcPedirRefresco(); return v; }, er => { if (e) e.cargando = false; throw er; });
 }
@@ -122,6 +122,7 @@ const datos = form => { const o = {}; new FormData(form).forEach((v, k) => { o[k
 async function appDelSalon() {
   try {
     if (!window.TEMA) return; await (TEMA.listo || 0);
+    if (TEMA.cliente && document.querySelector('link[rel=manifest][data-propio]')) return;   /* web de un cliente: usa su manifest.webmanifest de verdad (con su nombre y su logo); armado acá el celular lo instala con el logo de Chrome encima */
     const nom = String(TEMA.nombre || (S.pub && S.pub.nombre) || '').trim(), src = TEMA.logo; if (!nom || !src) return;
     const img = await new Promise((ok, mal) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = mal; i.src = src; });
     const icono = n => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, n, n);
@@ -773,7 +774,7 @@ async function vAjustes(main) {
   cargando(main); let c; try { c = await api('admin.config'); } catch (e) { main.replaceChildren(h('p', { class: 'empty' }, e.message)); return; }
   const t = (n, l, p) => campo(l, inp(n, { value: c[n], ...p })), chk = (n, l) => h('label', { class: 'row', style: 'margin-bottom:.7rem' }, inp(n, { type: 'checkbox', checked: c[n] }), l);
   const f = h('form', { onsubmit: ev => { ev.preventDefault(); const x = datos(f); ['mesesAnticipacion', 'antelacionHoras', 'holdHorasTransferencia', 'maxPendientesPorContacto'].forEach(k => { x[k] = Number(x[k]); }); accion($('button.btn.block', f), async () => { await api('admin.guardarConfig', { valores: x }); S.pub = await llamar('config', {}, 'get'); marca(); toast('Ajustes guardados', 'ok'); render(); }); } },
-    h('h3', { class: 'sec' }, 'Tu negocio'), t('nombre', 'Nombre', { required: true }), (window.TEMA && TEMA.cliente ? logoSubir() : t('logoUrl', 'Logo (dirección de la imagen)', { placeholder: 'https://…/logo.png' })), t('colorPrincipal', 'Color principal', { type: 'color' }), t('whatsapp', 'WhatsApp (con código de país, solo números)', { placeholder: '5491155551234' }), t('direccion', 'Dirección'), t('mapsUrl', 'Link de "Cómo llegar" (Google Maps)'),
+    h('h3', { class: 'sec' }, 'Tu negocio'), t('nombre', 'Nombre', { required: true }), (window.TEMA && TEMA.cliente ? logoSubir() : t('logoUrl', 'Logo (dirección de la imagen)', { placeholder: 'https://…/logo.png' })), t('whatsapp', 'WhatsApp (con código de país, solo números)', { placeholder: '5491155551234' }), t('direccion', 'Dirección'), t('mapsUrl', 'Link de "Cómo llegar" (Google Maps)'),
     h('h3', { class: 'sec' }, 'Opiniones de Google Maps'), h('p', { class: 'muted small' }, 'Si querés mostrar tus opiniones en la página de planes, cargá los datos y prendé el interruptor. El botón «Ver las opiniones» usa el link de Google Maps de arriba. Si no lo prendés, no se ve nada.'), chk('pgOpiniones', 'Mostrar las opiniones en mi web'),
     h('div', { class: 'grid2' }, t('pgOpinionesPuntaje', 'Puntuación', { placeholder: '4,9' }), t('pgOpinionesCantidad', 'Opiniones', { placeholder: '129' })),
     h('h3', { class: 'sec' }, 'Cobro por transferencia'), chk('pagoTransferencia', 'Aceptar reservas con pago por transferencia'), t('transferTitular', 'Titular de la cuenta'), t('transferAlias', 'Alias'), t('transferCbu', 'CBU / CVU'), t('transferBanco', 'Banco o billetera'), t('transferNota', 'Mensaje para el cliente (opcional)'),

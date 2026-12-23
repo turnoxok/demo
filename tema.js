@@ -34,7 +34,7 @@ var SUSP=false;function suspender(sus){SUSP=sus;var e=document.getElementById('t
     d.innerHTML='<img src="'+RAIZ+'reservar/tuweeb-icono.svg" alt="" width="72" height="72"><b style="font-size:20px">Este sitio está suspendido</b><span style="max-width:22rem;font-weight:500;opacity:.85;line-height:1.5">Por el momento no está disponible. Si sos el dueño, escribinos y lo reactivamos.</span><a href="https://wa.me/5493435020970" style="color:#fff;background:#e8693a;border-radius:999px;padding:12px 22px;text-decoration:none">Escribir a tuweeb</a>';
     (document.body||R).appendChild(d);try{document.documentElement.style.overflow='hidden'}catch(e){}};
   if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}
-function conDemo(d){T.demo=d;cfg=aDemo(d);suspender(!!d.suspendida)}
+function conDemo(d){T.demo=d;cfg=aDemo(d);if(d&&d.sinPintor)T.sinRecolor=true;suspender(!!d.suspendida)}
 var id=q.tema==='borrar'?'':idDemo();
 T.demoId=id;T.cliente=window.TUWEEB_CLIENTE===true;T.sinRecolor=window.TUWEEB_PROPIO===true;   /* web de un cliente con su marca ya definida (ej. Planeta Niños): se agrega <script>window.TUWEEB_PROPIO=true</script> antes de tema.js y NO se repinta con la paleta de la ficha */
 if(id){
@@ -104,9 +104,9 @@ T.colorear=function(c,url){if(T.sinRecolor||!mapa||!c||!c.getHSL||/#logo[.]svg/.
 T.colorearGlobo=function(c){if(T.sinRecolor||!mapa||!FAM||!c||!c.getHSL)return c;var q={h:0,s:0,l:0};c.getHSL(q,'srgb');var h=q.h*360;if(q.s<.3||q.l<.12||q.l>.93)return c;
   var f=h>=240&&h<300?FAM[0]:(h>=300||h<25)?FAM[1]:h>=175&&h<240?FAM[2]:h>=60&&h<175?FAM[1]:FAM[3];
   var r=f[1]<.12?[f[0],f[1],Math.min(.95,Math.max(.12,q.l+(f[2]-.5)*.3))]:[f[0],Math.min(1,Math.max(.35,f[1]*(.55+.45*q.s))),Math.min(.95,Math.max(.14,q.l+(f[2]-.5)*.35))];c.setHSL(r[0]/360,r[1],r[2],'srgb');return c};
-T.hexEscena=function(x){var h=limpio(x);if(!h||!mapa)return x;var o=toHsl(h),r=T.escHsl(o[0],o[1],o[2]);return r?'#'+toHex(r[0],r[1],r[2]):x};
+T.hexEscena=function(x){var h=limpio(x);if(T.sinRecolor||!h||!mapa)return x;var o=toHsl(h),r=T.escHsl(o[0],o[1],o[2]);return r?'#'+toHex(r[0],r[1],r[2]):x};
 /* primera visita: la página ya armó sus constantes de color (menú, barra, cursor…) con el verde original antes de conocer la marca; acá se corrigen una sola vez */
-T.tarde=false;T.recolorear=function(l){if(!T.tarde||!mapa)return;T.tarde=false;l.forEach(function(p){if(p&&p[0]&&typeof p[0][p[1]]==='string')p[0][p[1]]=T.hex(p[0][p[1]])})};
+T.tarde=false;T.recolorear=function(l){if(T.sinRecolor||!T.tarde||!mapa)return;T.tarde=false;l.forEach(function(p){if(p&&p[0]&&typeof p[0][p[1]]==='string')p[0][p[1]]=T.hex(p[0][p[1]])})};
 T.hex=function(x){var h=limpio(x);if(!h||!mapa)return x;var o=toHsl(h),r=T.mapHsl(o[0],o[1],o[2]);return r?'#'+toHex(r[0],r[1],r[2]):x};
 /* Logo para el 3D: solo si es un SVG; el visor lo extruye. Se devuelve con su proporción para encajarlo en el lugar del logo original */
 function svg3d(u){if(!/^data:image\/svg\+xml/i.test(u||''))return null;try{var p=u.split(','),x=p.slice(1).join(','),t=/;base64/i.test(p[0])?atob(x):decodeURIComponent(x),vb=/viewBox\s*=\s*["']([^"']+)["']/.exec(t),w,h;if(vb){var n=vb[1].trim().split(/[\s,]+/).map(Number);w=n[2];h=n[3]}else{w=parseFloat((/\swidth\s*=\s*["']?([\d.]+)/.exec(t)||[])[1]);h=parseFloat((/\sheight\s*=\s*["']?([\d.]+)/.exec(t)||[])[1])}return w>0&&h>0?{url:u+'#logo.svg',aspect:w/h}:null}catch(e){return null}}

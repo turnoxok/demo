@@ -294,7 +294,7 @@ function pasarCliente_(b) {
   if (d.repo) return { ok: false, mensaje: 'Esta demo ya tiene su sitio: ' + d.repo };
   var emDueno = String(b.email || '').trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emDueno)) emDueno = emailCRM_(id);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emDueno || '')) return { ok: false, mensaje: 'Falta el mail del dueño: con ese mail entra a su panel. Escribilo en el cuadro «Mail del dueño» o cargalo en sus datos de contacto.' };
-  var R = '/repos/' + dueno + '/' + repo;
+  var R = '/repos/' + dueno + '/' + repo, avisoPc = '';
   if (gh_('GET', R).code === 200) return { ok: false, mensaje: 'Ya existe un sitio con ese nombre en GitHub. Elegí otro.' };
   // 1. la demo, como plantilla
   var dm = gh_('GET', '/repos/' + dueno + '/demo'); if (dm.code !== 200) return { ok: false, mensaje: 'No encuentro el sitio demo en GitHub.' };
@@ -310,19 +310,24 @@ function pasarCliente_(b) {
   var leer = function (p) { var sh = blobSha(p); if (!sh) throw new Error('Falta ' + p + ' en la copia.'); var g = gh_('GET', R + '/git/blobs/' + sh); if (g.code !== 200) throw new Error('No pude leer ' + p); return Utilities.newBlob(Utilities.base64Decode(g.json.content.replace(/\n/g, ''))).getDataAsString(); };
   var cambios = [];
   var nuevo = function (p, texto) { var bl = gh_('POST', R + '/git/blobs', { content: Utilities.base64Encode(Utilities.newBlob(texto).getBytes()), encoding: 'base64' }); if (bl.code !== 201) throw new Error('No pude subir ' + p); cambios.push({ path: p, mode: '100644', type: 'blob', sha: bl.json.sha }); };
+  var nuevoB64 = function (p, b64) { var bl = gh_('POST', R + '/git/blobs', { content: b64, encoding: 'base64' }); if (bl.code !== 201) throw new Error('No pude subir ' + p); cambios.push({ path: p, mode: '100644', type: 'blob', sha: bl.json.sha }); };
+  var urlSitio = dominio ? 'https://' + dominio + '/' : 'https://' + dueno + '.github.io/' + repo + '/', datosPc = pcDatos_(id, d);
   // 4. sacar lo del admin
   arbol.tree.forEach(function (x) { if (x.type === 'blob' && PC_QUITAR.test(x.path)) cambios.push({ path: x.path, mode: x.mode, type: 'blob', sha: null }); });
   // 5. su código fijo: la web ya sabe quién es sin necesitar ?d=
   var tema = leer('tema.js'); if (tema.split("String(q.d||'')").length !== 2) return { ok: false, mensaje: 'No pude fijar el código del sitio (cambió tema.js). Avisame.' };
-  nuevo('tema.js', 'window.TUWEEB_CLIENTE=true;\n' + tema.replace("String(q.d||'')", "String(q.d||'" + id + "')"));
+  nuevo('tema.js', 'window.TUWEEB_CLIENTE=true;\n/* link limpio: ?d=' + id + ' sobra en su propio sitio */ try{(function(){var u=new URLSearchParams(location.search);if(u.get("d")===' + JSON.stringify(id) + '&&history.replaceState){u.delete("d");var s=u.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash)}})()}catch(e){}\n' + tema.replace("String(q.d||'')", "String(q.d||'" + id + "')"));
   // 6. su 3D, si lo tiene guardado
   var p3 = p3dLeer_(id).data;
   if (p3 && p3.existe && p3.texto) {
     var ed = leer('editor.html'), rx = /(<script id="embedded-project-b64" type="text\/plain">)[^<]*(<\/script>)/;
-    if (rx.test(ed)) nuevo('editor.html', ed.replace(rx, function (m, a, c) { return a + Utilities.base64Encode(Utilities.newBlob(p3.texto).getBytes()) + c; }));
+    var txt3 = p3.texto; try { var pj = JSON.parse(txt3); if (pj && pcSeo_(pj, datosPc, urlSitio, !!pcB64_(b.og, 'jpeg'))) txt3 = JSON.stringify(pj); } catch (e3) {}
+    if (rx.test(ed)) nuevo('editor.html', ed.replace(rx, function (m, a, c) { return a + Utilities.base64Encode(Utilities.newBlob(txt3).getBytes()) + c; }));
   }
   // 7. su dominio
   if (dominio) nuevo('CNAME', dominio + '\n');
+  // 7a. lo propio del cliente: ícono, títulos y vista al compartir, Google e IA, panel instalable, link limpio
+  try { pcArmar_(id, d, urlSitio, b, leer, nuevo, nuevoB64, blobSha); } catch (epc) { avisoPc = ' No pude armar los títulos e íconos de su sitio (' + String(epc.message || epc).slice(0, 80) + ').'; }
   // 7b. su hoja de cálculo (reservas y pagos), creada sola en la carpeta tuweeb-clientes
   var hoja = null; try { hoja = hojaCliente_(d.nombre, repo); } catch (e) { hoja = null; }
   // 7c. su sistema de reservas: se registra su hoja, y reservar/ y panel/ de su sitio apuntan al sistema real (ya no a la simulación de la demo)
@@ -359,7 +364,97 @@ function pasarCliente_(b) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { var f2 = fichaArchivo_(id), d2 = JSON.parse(f2.getBlob().getDataAsString()); d2.repo = repo; d2.repoUrl = url; d2.clienteDesde = new Date().toISOString(); if (acceso) d2.panelEmail = acceso.email; if (hoja) { d2.hojaId = hoja.id; d2.hojaUrl = hoja.url; } f2.setContent(JSON.stringify(d2)); } finally { lock.releaseLock(); }
   try { var base = crmLeer_(), r = base.rows.filter(function (x) { return x.demo === id; })[0]; if (r) celdas_(base.h, r.fila, { 8: 'cliente', 13: url }); } catch (e) {}
-  return { ok: true, data: { repo: repo, url: url, acceso: acceso, aviso: avisoPages || avisoRv || (hoja ? '' : 'El sitio quedó listo, pero no pude crear su hoja de cálculo.') } };
+  return { ok: true, data: { repo: repo, url: url, acceso: acceso, aviso: (avisoPages || avisoRv || (hoja ? '' : 'El sitio quedó listo, pero no pude crear su hoja de cálculo.')) + avisoPc } };
+}
+
+/* ───────────── «Pasar a cliente»: lo propio de cada cliente, armado con los datos de su ficha ─────────────
+   Ícono (favicon), imagen para compartir (og.jpg 1200×630) e íconos del panel llegan del admin (los dibuja el navegador con el logo).
+   Títulos y vista al compartir de cada página, robots.txt, sitemap.xml, llms.txt, datos para Google en planes.html, panel instalable
+   con su nombre, link limpio (sin ?d=) y, si los cargaste, las verificaciones de Google y Bing. */
+function pcEsc_(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function pcB64_(x, tipo) { var m = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+\/=]+)$/.exec(String(x || '')); return m && m[1] === tipo && m[2].length < 3000000 ? m[2] : ''; }
+function pcDatos_(id, d) {
+  var r = null; try { r = crmLeer_().rows.filter(function (x) { return x.demo === id; })[0] || null; } catch (e) {}
+  var dt = d.datos || {}, ciu = String((r && r.ciu) || dt.ciudad || '').trim(), prov = String((r && r.prov) || dt.provincia || '').trim();
+  var dir = String(dt.direccion || '').trim(), w = String(d.whatsapp || dt.whatsapp || (r && r.w) || '').replace(/\D/g, '');
+  var lugar = ciu ? ciu + (prov && prov !== ciu ? ', ' + prov : '') : prov;
+  return { nombre: String(d.nombre || '').trim(), ciudad: ciu, provincia: prov, lugar: lugar, direccion: dir, whatsapp: w, color: '#' + String(d.color || '1b1233').replace('#', '') };
+}
+function pcPaginas_(x, url) {
+  var en = x.lugar ? ' en ' + x.lugar : '';
+  return {
+    'index.html': { t: x.nombre + ' — Salón de fiestas infantiles' + en, d: 'Salón de fiestas infantiles' + en + '. Mirá los combos, reservá tu fecha online y armá la invitación de tu fiesta.', u: url },
+    'planes.html': { t: 'Combos y precios — ' + x.nombre, d: 'Combos, precios y horarios de ' + x.nombre + en + '. Reservá tu fecha online.', u: url + 'planes.html' },
+    'galeria.html': { t: 'Fotos — ' + x.nombre, d: 'Fotos de ' + x.nombre + ', salón de fiestas infantiles' + en + '.', u: url + 'galeria.html' },
+    'invitacion.html': { t: 'Invitación online — ' + x.nombre, d: 'Armá la invitación de tu fiesta en ' + x.nombre + ' y compartila por WhatsApp.', u: url + 'invitacion.html' },
+    'reservar/index.html': { t: 'Reservar tu cumple — ' + x.nombre, d: 'Elegí el combo, el día y el horario y reservá tu cumple en ' + x.nombre + ' en pocos pasos.', u: url + 'reservar/' },
+    'mapa.html': { t: 'Cómo llegar — ' + x.nombre, d: 'Dirección y cómo llegar a ' + x.nombre + (x.direccion ? ': ' + x.direccion : '') + '.', u: url + 'mapa.html' }
+  };
+}
+/** Pone título, descripción y vista al compartir (og/twitter) de una página; saca los del molde. */
+function pcMeta_(html, x, pg, url, google, conImg) {
+  var img = url + 'assets/marca/og.jpg?v=1';
+  html = html.replace(/<meta\s+(?:name|property)="(?:description|og:[^"]+|twitter:[^"]+)"[^>]*>[ \t]*\n?/g, '').replace(/<link\s+rel="canonical"[^>]*>[ \t]*\n?/g, '').replace(/<meta\s+name="google-site-verification"[^>]*>[ \t]*\n?/g, '');
+  var bloque = '<meta name="description" content="' + pcEsc_(pg.d) + '" />\n<link rel="canonical" href="' + pcEsc_(pg.u) + '" />\n' +
+    '<meta property="og:type" content="website" />\n<meta property="og:locale" content="es_AR" />\n<meta property="og:site_name" content="' + pcEsc_(x.nombre) + '" />\n' +
+    '<meta property="og:title" content="' + pcEsc_(pg.t) + '" />\n<meta property="og:description" content="' + pcEsc_(pg.d) + '" />\n<meta property="og:url" content="' + pcEsc_(pg.u) + '" />\n' +
+    (conImg ? '<meta property="og:image" content="' + pcEsc_(img) + '" />\n<meta property="og:image:width" content="1200" />\n<meta property="og:image:height" content="630" />\n' : '') +
+    '<meta name="twitter:card" content="' + (conImg ? 'summary_large_image' : 'summary') + '" />\n' + (google ? '<meta name="google-site-verification" content="' + pcEsc_(google) + '" />\n' : '');
+  if (/<title>[\s\S]*?<\/title>/.test(html)) html = html.replace(/<title>[\s\S]*?<\/title>\s*/, function () { return '<title>' + pcEsc_(pg.t) + '</title>\n' + bloque; });
+  else html = html.replace(/<\/head>/, function () { return '<title>' + pcEsc_(pg.t) + '</title>\n' + bloque + '</head>'; });
+  return html.replace(/(assets\/models\/favicon\.png)(\?v=\d+)?/g, '$1?v=2');
+}
+function pcLlms_(x, url) {
+  var l = ['# ' + x.nombre, '', '> Salón de fiestas infantiles' + (x.lugar ? ' en ' + x.lugar : '') + '. Combos, reservas online e invitación para compartir por WhatsApp.', ''];
+  if (x.direccion) l.push('- Dirección: ' + x.direccion + (x.lugar ? ', ' + x.lugar : ''));
+  if (x.whatsapp) l.push('- WhatsApp: +' + x.whatsapp + ' (https://wa.me/' + x.whatsapp + ')');
+  l.push('', '## Links', '', '- [Inicio](' + url + ')', '- [Combos y precios](' + url + 'planes.html)', '- [Reservar](' + url + 'reservar/)', '- [Fotos](' + url + 'galeria.html)', '- [Invitación online](' + url + 'invitacion.html)', '- [Cómo llegar](' + url + 'mapa.html)', '');
+  return l.join('\n');
+}
+function pcJsonLd_(x, url, conImg) {
+  var o = { '@context': 'https://schema.org', '@type': 'EntertainmentBusiness', name: x.nombre, url: url, description: 'Salón de fiestas infantiles' + (x.lugar ? ' en ' + x.lugar : '') + '.' };
+  if (conImg) o.image = url + 'assets/marca/og.jpg?v=1';
+  if (x.whatsapp) o.telephone = '+' + x.whatsapp;
+  if (x.direccion || x.ciudad) o.address = { '@type': 'PostalAddress', streetAddress: x.direccion || undefined, addressLocality: x.ciudad || undefined, addressRegion: x.provincia || undefined, addressCountry: 'AR' };
+  return '<script type="application/ld+json">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>';
+}
+/** Arma todo lo de arriba dentro de la copia nueva. leer/nuevo/nuevoB64/blobSha son los de pasarCliente_. */
+function pcArmar_(id, d, url, b, leer, nuevo, nuevoB64, blobSha) {
+  var x = pcDatos_(id, d), pgs = pcPaginas_(x, url), google = String(b.google || '').trim().replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 100);
+  var fav = pcB64_(b.favicon, 'png'), og = pcB64_(b.og, 'jpeg'), i192 = pcB64_(b.icono192, 'png'), i512 = pcB64_(b.icono512, 'png');
+  if (fav) nuevoB64('assets/models/favicon.png', fav);
+  if (og) nuevoB64('assets/marca/og.jpg', og);
+  Object.keys(pgs).forEach(function (p) {
+    if (!blobSha(p)) return;
+    var h = pcMeta_(leer(p), x, pgs[p], url, google, !!og);
+    if (p === 'planes.html') h = h.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\s*/g, '').replace(/<\/head>/, function () { return pcJsonLd_(x, url, !!og) + '\n</head>'; });
+    nuevo(p, h);
+  });
+  nuevo('robots.txt', 'User-agent: *\nAllow: /\nDisallow: /panel/\nDisallow: /editor.html\n\nSitemap: ' + url + 'sitemap.xml\n');
+  nuevo('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ['', 'planes.html', 'reservar/', 'galeria.html', 'invitacion.html', 'mapa.html'].map(function (u) { return '  <url><loc>' + pcEsc_(url + u) + '</loc></url>'; }).join('\n') + '\n</urlset>\n');
+  nuevo('llms.txt', pcLlms_(x, url));
+  var bing = String(b.bing || '').trim().replace(/[^A-Za-z0-9]/g, '').slice(0, 64);
+  if (bing) nuevo('BingSiteAuth.xml', '<?xml version="1.0"?>\n<users>\n\t<user>' + bing + '</user>\n</users>\n');
+  // panel instalable con su nombre y su logo (manifiesto de verdad: sin el logo de Chrome encima)
+  if (i192) nuevoB64('panel/icon-192.png', i192);
+  if (i512) nuevoB64('panel/icon-512.png', i512);
+  nuevo('panel/manifest.webmanifest', JSON.stringify({ name: 'Panel ' + x.nombre, short_name: x.nombre.slice(0, 12), start_url: './', scope: './', display: 'standalone', background_color: x.color, theme_color: x.color,
+    icons: [{ src: 'icon-192.png?v=3', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png?v=3', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }, null, 1));
+  try { var pi = leer('panel/index.html'); nuevo('panel/index.html', pi.replace(/<link rel="manifest"[^>]*>/, '<link rel="manifest" href="manifest.webmanifest?v=3" data-propio>').replace(/<meta name="theme-color" content="[^"]*">/, '<meta name="theme-color" content="' + pcEsc_(x.color) + '">')); } catch (e) {}
+  // link limpio: /<código> y /panel/<código> llevan a la página sin ?d= (la web ya sabe quién es)
+  nuevo('404.html', '<!doctype html><meta charset="utf-8"><title>' + pcEsc_(x.nombre) + '</title><script>(function(){var p=/^(.*?)\\/(panel|reservar)\\/([a-z0-9][a-z0-9-]{2,29})\\/?$/.exec(location.pathname);if(p){location.replace(p[1]+"/"+p[2]+"/"+location.hash);return}var m=/^(.*?)\\/([a-z0-9][a-z0-9-]{2,29})\\/?$/.exec(location.pathname);if(m)location.replace(m[1]+"/"+location.hash);else location.replace("./")})();</script>');
+  return x;
+}
+/** Datos para Google del 3D del cliente: si todavía son los del molde (Planeta Niños / tuweeb), se ponen los suyos. */
+function pcSeo_(p, x, url, conImg) {
+  var so = p.seo; if (!so || !/planeta ?ni[ñn]os|oro verde|tuweeb/i.test(JSON.stringify(so))) return false;
+  var en = x.lugar ? ' en ' + x.lugar : '';
+  so.title = x.nombre + ' — Salón de fiestas infantiles' + en; so.description = 'Salón de fiestas infantiles' + en + '. Mirá los combos, reservá tu fecha online y armá la invitación de tu fiesta.';
+  so.siteName = x.nombre; so.businessName = x.nombre; so.url = url; so.themeColor = x.color; so.areaServed = x.ciudad || '';
+  if (conImg) { so.image = url + 'assets/marca/og.jpg?v=1'; so.imageW = 1200; so.imageH = 630; so.imageAlt = x.nombre; }
+  so.favicon = './assets/models/favicon.png?v=2';
+  so.content = x.nombre + ' es un salón de fiestas infantiles' + en + '.' + (x.direccion ? ' Dirección: ' + x.direccion + '.' : '') + '\n\n## Qué ofrece\n\n- Salón para cumpleaños y festejos infantiles.\n- Reservas online: elegí el combo, el día y el horario.\n- Invitación online para compartir por WhatsApp.' + (x.whatsapp ? '\n\n## Contacto\n\nWhatsApp +' + x.whatsapp + '.' : '');
+  return true;
 }
 
 /** Elimina SOLO la web del cliente (GitHub y, si existieran, su hoja y su script de Drive). El salón, su ficha, su 3D guardado y su demo quedan en el admin; vuelve a Hablando. */
@@ -449,7 +544,7 @@ function demoLeer_(id) {
   if (!it.hasNext()) return { ok: false, mensaje: 'Esta demo ya no existe.' };
   var d = JSON.parse(it.next().getBlob().getDataAsString());
   var pedX = pedLeer_(id), conPed = !!pedX, emReal = conPed ? emailCRM_(id) : '', susp = !!(pedX && pedX.web && pedX.web.estado === 'suspendida');
-  return { ok: true, data: { nombre: d.nombre, email: emReal || d.email, whatsapp: d.whatsapp, color: d.color, color2: d.color2, color3: d.color3 || '', color4: d.color4 || '', logo: d.logo, logo3d: d.logo3d || '', datos: d.datos || null, fichaV: d.fichaV || '', creada: d.creada || '', conPedido: conPed, suspendida: susp } };
+  return { ok: true, data: { sinPintor: !!d.sinPintor, nombre: d.nombre, email: emReal || d.email, whatsapp: d.whatsapp, color: d.color, color2: d.color2, color3: d.color3 || '', color4: d.color4 || '', logo: d.logo, logo3d: d.logo3d || '', datos: d.datos || null, fichaV: d.fichaV || '', creada: d.creada || '', conPedido: conPed, suspendida: susp } };
 }
 
 
@@ -822,6 +917,12 @@ function admin_(b) {
     if (!perm.push) return { ok: false, mensaje: 'El código funciona pero no puede escribir en tus repositorios. Al crearlo elegí «All repositories» y Contents: Read and write.' };
     var gs = PropertiesService.getScriptProperties(); gs.setProperty('ghToken', tk); gs.setProperty('ghUser', login);
     return { ok: true, data: { configurado: true, usuario: login } };
+  }
+  if (a === 'adminPintor') {   // pintor de la marca en el 3D: prendido en las demos; en cada cliente se puede apagar para que el 3D se vea con los colores del editor
+    var ip = idOk_(b.id), fp = ip && fichaArchivo_(ip); if (!fp) return { ok: false, mensaje: 'Esa demo no existe.' };
+    var dp = JSON.parse(fp.getBlob().getDataAsString());
+    if (b.apagado !== undefined) { dp.sinPintor = !!b.apagado; fp.setContent(JSON.stringify(dp)); }
+    return { ok: true, data: { apagado: !!dp.sinPintor } };
   }
   if (a === 'adminPlanes') return { ok: true, data: prods_() };
   if (a === 'adminPlanesGuardar') return planesGuardar_(b);

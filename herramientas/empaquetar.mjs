@@ -25,10 +25,8 @@ h = h.replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, '');
 // el código ya va en app.js: las precargas de esm.sh sobran (bajaban todo dos veces)
 h = h.replace(/<link rel="(modulepreload|preconnect)"[^>]*esm\.sh[^>]*>\s*/g, '');
 h = h.replace(/<script[^>]*src="[^"]*lenis[^"]*"[^>]*><\/script>/, '<script src="./lenis.min.js"></script>');
-const preload = MODELOS_PESADOS.map(f => `<link rel="preload" as="fetch" crossorigin="anonymous" href="./assets/models/${f}">`).join('\n');
-const pre = `<!-- Modelos pesados: se empiezan a bajar desde el primer instante, en paralelo con el código -->
-${preload}
-<script>
+const preload = '';   // sin preload de modelos: competían con app.js y en celu quedaba negro (el 3D los baja solo; con preload se bajaban dos veces)
+const pre = `${preload}<script>
 /* Contador desde el primer segundo: mide la descarga real del código (hasta el 35 por ciento); después el cargador sigue desde ese número, sin volver a cero.
    Las piezas SVG ya armadas (bk-lite / bk-full) también se empiezan a bajar acá. */
 (function(){
@@ -42,7 +40,7 @@ function tick(n){var dt=Math.min(.05,(n-last)/1e3);last=n;
 requestAnimationFrame(tick);
 function plain(){var s=document.createElement('script');s.type='module';s.src='./app.js';document.body.appendChild(s);}
 function go(blob){window.__preMs=performance.now();import(URL.createObjectURL(blob)).catch(plain);}
-try{var _ph=window.matchMedia&&matchMedia('(pointer: coarse)').matches,_q=new URLSearchParams(location.search).get('q'),_t=(_q==='2'?false:(_q==='1'||_q==='0')?true:_ph)?'lite':'full';
+try{var _ph=window.matchMedia&&matchMedia('(pointer: coarse)').matches,_q=new URLSearchParams(location.search).get('q'),_t=(_q==='2'?false:true)?'lite':'full';
  ['json','bin.gz'].forEach(function(e){var l=document.createElement('link');l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';l.href='./bk-'+_t+'.'+e;document.head.appendChild(l);});}catch(e){}
 fetch('./app.js').then(function(r){var rd=r.body.getReader(),ch=[];
  function pump(){return rd.read().then(function(x){if(x.done)return;ch.push(x.value);got+=x.value.length;return pump();});}

@@ -52,6 +52,8 @@ jobs:
         if: steps.ver.outputs.armar == 'si'
         run: |
           rsync -a --exclude .git web/ /tmp/w/
+          # se arma siempre desde cero: las piezas viejas no coinciden con el 3D recién publicado (dejaban todo negro)
+          rm -f /tmp/w/bk-*.json /tmp/w/bk-*.bin.gz
           cp /tmp/w/index.html /tmp/export.html
           (cd /tmp/w && nohup python3 -m http.server 8795 >/tmp/srv.log 2>&1 &)
           sleep 2
@@ -61,6 +63,8 @@ jobs:
             if [ "${n:-0}" -le 0 ]; then echo "::error::$q salió con 0 formas: no subo nada"; exit 1; fi
           done
           ! grep -q '<script type="importmap">' /tmp/w/index.html
+          # compu y celu bajan siempre el paquete liviano del 3D, y app.js con versión para que no quede el viejo en caché
+          sed -i "s/:_ph)?'lite':'full'/:true)?'lite':'full'/; s#'./app.js'#'./app.js?v=$GITHUB_RUN_ID'#g" /tmp/w/index.html
       - name: Comprimir el 3D
         if: steps.ver.outputs.armar == 'si'
         run: |

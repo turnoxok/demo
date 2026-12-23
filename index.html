@@ -28,7 +28,7 @@
 <link rel="icon" type="image/png" href="./assets/models/favicon.png" />
 <link rel="apple-touch-icon" href="./assets/models/favicon.png" />
 <meta name="theme-color" content="#7CC23A" />
-<script src="./tema.js?v=66"></script>
+<script src="./tema.js?v=67"></script>
 <script>(function(){function go(){fetch('./reservar/config.json').then(function(r){return r.json()}).then(function(c){return fetch(c.api+'?action=config'+(c.cliente?'&cl='+encodeURIComponent(c.cliente):''))}).then(function(r){return r.json()}).then(function(j){if(j&&j.ok&&j.data&&j.data.planes)localStorage.setItem('planes-cfg-v3',JSON.stringify(j.data))}).catch(function(){})}addEventListener('load',function(){(window.requestIdleCallback||function(f){setTimeout(f,3000)})(go,{timeout:8000})})})();</script>
 <!--@GEN:SEO_HEAD_END-->
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -369,10 +369,6 @@
 :root { --ldr-bg: #ffffff; --ldr-line: var(--t-3f8a28,#3f8a28); --ldr-font: 'Fredoka', sans-serif; }
 /*@GEN:LOADER_CSS_END*/</style>
 <!-- Modelos pesados: se empiezan a bajar desde el primer instante, en paralelo con el código -->
-<link rel="preload" as="fetch" crossorigin="anonymous" href="./assets/models/nena.glb">
-<link rel="preload" as="fetch" crossorigin="anonymous" href="./assets/models/nene.glb">
-<link rel="preload" as="fetch" crossorigin="anonymous" href="./assets/models/techo-pelotero.glb">
-<link rel="preload" as="fetch" crossorigin="anonymous" href="./assets/models/arbustos-3d.glb">
 <script>
 /* Contador desde el primer segundo: mide la descarga real del código (hasta el 35 por ciento); después el cargador sigue desde ese número, sin volver a cero.
    Las piezas SVG ya armadas (bk-lite / bk-full) también se empiezan a bajar acá. */
@@ -387,7 +383,7 @@ function tick(n){var dt=Math.min(.05,(n-last)/1e3);last=n;
 requestAnimationFrame(tick);
 function plain(){var s=document.createElement('script');s.type='module';s.src='./app.js';document.body.appendChild(s);}
 function go(blob){window.__preMs=performance.now();import(URL.createObjectURL(blob)).catch(plain);}
-try{var _ph=window.matchMedia&&matchMedia('(pointer: coarse)').matches,_q=new URLSearchParams(location.search).get('q'),_t=(_q==='2'?false:(_q==='1'||_q==='0')?true:_ph)?'lite':'full';
+try{var _ph=window.matchMedia&&matchMedia('(pointer: coarse)').matches,_q=new URLSearchParams(location.search).get('q'),_t=(_q==='2'?false:(_q==='1'||_q==='0')?true:true)?'lite':'full';
  ['json','bin.gz'].forEach(function(e){var l=document.createElement('link');l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';l.href='./bk-'+_t+'.'+e;document.head.appendChild(l);});}catch(e){}
 fetch('./app.js').then(function(r){var rd=r.body.getReader(),ch=[];
  function pump(){return rd.read().then(function(x){if(x.done)return;ch.push(x.value);got+=x.value.length;return pump();});}

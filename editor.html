@@ -57,7 +57,7 @@
     .ldr__zoom.ldr__exit svg { animation: none; }
     .ldr__num.ldr__wait { animation: ldrWait 1.1s ease-in-out infinite; }
   }
-  .ldr__num { position: absolute; left: 0; right: 0; bottom: 10%; text-align: center; color: var(--ldr-line, #fff); user-select: none;
+  .ldr__num { position: absolute; left: 0; right: 0; bottom: 10%; text-align: center; color: var(--ldr-num, var(--ldr-line, #fff)); user-select: none;
     font-family: var(--ldr-font, 'Space Grotesk', system-ui, sans-serif); font-weight: 300; font-size: clamp(60px, 8vw, 104px); line-height: 1; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
   .vp-trail { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:6; mix-blend-mode:screen; }
   .vp-rail { position:absolute; top:50%; transform:translateY(-50%); height:28%; width:2px; z-index:6; background:rgba(244,241,234,.15); border-radius:2px; overflow:hidden; pointer-events:none; }
@@ -546,7 +546,7 @@
   .app-root--col .scroll-hint { left: 50%; }
   /* Pantalla de carga inicial (antes de que arranque React): mismo fondo y mismo "000" que el loader */
   #pre-ldr { position: fixed; inset: 0; z-index: 99; background: var(--ldr-bg, #05070f); }
-  #pre-ldr span { position: absolute; left: 0; right: 0; bottom: 10%; text-align: center; color: var(--ldr-line, #fff); font-family: var(--ldr-font, 'Space Grotesk', system-ui, sans-serif);
+  #pre-ldr span { position: absolute; left: 0; right: 0; bottom: 10%; text-align: center; color: var(--ldr-num, var(--ldr-line, #fff)); font-family: var(--ldr-font, 'Space Grotesk', system-ui, sans-serif);
     font-weight: 300; font-size: clamp(60px, 8vw, 104px); line-height: 1; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
   /* ---- Loader: SVG que se dibuja + contador 000 → 100 + zoom de salida ---- */
   .ldr { position: fixed; inset: 0; z-index: 100; touch-action: none; overflow: hidden; }
@@ -582,7 +582,7 @@
     .ldr__zoom.ldr__exit svg { animation: none; }
     .ldr__num.ldr__wait { animation: ldrWait 1.1s ease-in-out infinite; }
   }
-  .ldr__num { position: absolute; left: 0; right: 0; bottom: 10%; text-align: center; color: var(--ldr-line, #fff); user-select: none;
+  .ldr__num { position: absolute; left: 0; right: 0; bottom: 10%; text-align: center; color: var(--ldr-num, var(--ldr-line, #fff)); user-select: none;
     font-family: var(--ldr-font, 'Space Grotesk', system-ui, sans-serif); font-weight: 300; font-size: clamp(60px, 8vw, 104px); line-height: 1; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 &lt;/style&gt;
 &lt;style id="ldr-vars"&gt;/*@GEN:LOADER_CSS_START*/:root { --ldr-bg: #05070f; --ldr-line: #ffffff; --ldr-font: 'Space Grotesk', sans-serif; }/*@GEN:LOADER_CSS_END*/&lt;/style&gt;
@@ -4479,6 +4479,8 @@ window.__SVG_GEO = SVG_GEO;
 function bkUrl(u) { u = String(u || ""); if (u.slice(0, 5) !== "data:") return u; let h = 2166136261; u.split("").forEach(function (c) { h = Math.imul(h ^ c.charCodeAt(0), 16777619) &gt;&gt;&gt; 0; }); return "data:" + u.length + ":" + h.toString(36); }
 /* Baja un paquete de piezas ya armadas. "cuenta": sus bytes se muestran en el contador de carga. */
 function bkCargar(f, cuenta) {
+  /* recién publicado (sin armar): las piezas armadas son de la versión anterior y no coinciden; se usan solo en la web armada */
+  if (document.querySelector('script[type="importmap"]')) return Promise.reject(new Error("sin armar"));
   if (!BK_P[f]) {
     BK_P[f] = Promise.all([
       fetch("./bk-" + f + ".json").then((r) =&gt; { if (!r.ok) throw new Error("sin bk"); return r.json(); }),
@@ -4489,7 +4491,9 @@ function bkCargar(f, cuenta) {
 }
 function bakedSvgGeo(key, lite) {
   if (typeof OBJECTS === "undefined" || typeof DecompressionStream === "undefined" || !window.fetch) return Promise.resolve(null);
-  let t = lite ? "lite" : "full";
+  /* siempre el paquete liviano: la primera visita baja mucho menos y el 3D aparece antes (en compu casi no se nota) */
+  let t = "lite";
+  if (!lite &amp;&amp; key) { const ks0 = String(key).split("|"); if (ks0.length &gt; 4) { ks0[4] = "1"; key = ks0.join("|"); } }
   /* Si ya se está bajando (o se bajó) el otro paquete, se usa ese: así el 3D no se baja dos veces cuando la calidad cambia en medio de la carga. */
   const otro = lite ? "full" : "lite";
   if (!BK_P[t] &amp;&amp; BK_P[otro]) { t = otro; if (key) { const ks = String(key).split("|"); if (ks.length &gt; 4) { ks[4] = t === "lite" ? "1" : "0"; key = ks.join("|"); } } }
@@ -5966,7 +5970,7 @@ function SunLight({ L, mobile }) {
     const tx = size / res; tmp.p.x = Math.round(tmp.p.x / tx) * tx; tmp.p.z = Math.round(tmp.p.z / tx) * tx;   // a la grilla del mapa: la sombra no tiembla al moverse
     tgt.position.copy(tmp.p); l.position.copy(tmp.p).addScaledVector(dir, 50);
   });
-  return &lt;directionalLight ref={ref} color={L.dirColor} intensity={L.dirIntensity} castShadow={sh} shadow-mapSize={[res, res]} shadow-bias={-0.0004} shadow-normalBias={0.03} /&gt;;
+  return &lt;directionalLight ref={ref} color={L.dirColor} intensity={L.dirIntensity} castShadow={sh} shadow-mapSize={[res, res]} shadow-bias={-0.00001} shadow-normalBias={Math.min(0.03, (size / res) * 0.5)} /&gt;;   /* 18/12: antes bias -0.0004 (unos 5 cm con far 120) y normalBias 0.03: la sombra de piezas chicas apoyadas (pelota) quedaba hueca */
 }
 /* Luces globales: hemisferio + ambiente + una direccional (el sol; con sombra si se activa). */
 function GlobalLights() {
@@ -7633,7 +7637,7 @@ function LoaderOverlay({ cfg, simulate, contained, onDone, onClose }) {
   if (gone) return null;
   return (
     &lt;div ref={rootRef} className={"ldr" + (contained ? " ldr--contained" : "") + (cfg.style === "fiesta" ? " ldr--fiesta" : "")} onClick={onClose}
-      style={{ "--ldr-bg": cfg.background || "#05070f", "--ldr-line": cfg.lineColor || "#ffffff", "--ldr-font": cfg.font || "'Space Grotesk', sans-serif",
+      style={{ "--ldr-bg": cfg.background || "#05070f", "--ldr-line": cfg.lineColor || "#ffffff", "--ldr-num": cfg.numColor || cfg.lineColor || "#ffffff", "--ldr-font": cfg.font || "'Space Grotesk', sans-serif",
         ...(cfg.style === "fiesta" ? { "--f-tit": cfg.fTitulo || "#3F8A28", "--f-sub": cfg.fSub || "#5b7a52", "--f-num": cfg.fNum || "#3F8A28", "--f-suelo": cfg.fSuelo || "#7CC23A", "--f-barra": cfg.fBarra || "#F5C93A" } : {}) }}&gt;
       &lt;div ref={bgRef} className="ldr__bg" /&gt;
       {cfg.style === "fiesta" ? &lt;div ref={fxRef} className="ldrf" /&gt; : &lt;&gt;
@@ -7769,7 +7773,10 @@ function useParallax2D(ref) {
 function s2dGo(e, href) {
   if (!href || href.charAt(0) !== "#") return;
   e.preventDefault();
-  const el = href === "#3d" ? document.querySelector(".ws-3d") : document.getElementById(href.slice(1));
+  /* "#siguiente": baja a la página que sigue a la del botón */
+  let el;
+  if (href === "#siguiente") { const cur = e.currentTarget &amp;&amp; e.currentTarget.closest ? e.currentTarget.closest("section.s2d, .ws-3d") : null; let n = cur; while (n &amp;&amp; (n = n.nextElementSibling) &amp;&amp; !(n.matches &amp;&amp; n.matches("section.s2d, .ws-3d")) &amp;&amp; !(n.querySelector &amp;&amp; n.querySelector("section.s2d, .ws-3d"))); if (n &amp;&amp; !n.matches("section.s2d, .ws-3d")) n = n.querySelector("section.s2d, .ws-3d"); el = n || null; if (!el &amp;&amp; cur) { window.scrollBy({ top: cur.getBoundingClientRect().bottom, behavior: "smooth" }); return; } }
+  else el = href === "#3d" ? document.querySelector(".ws-3d") : document.getElementById(href.slice(1));
   if (!el) return;
   const y = el.getBoundingClientRect().top + window.scrollY;
   const l = window.__lenis;
@@ -7911,7 +7918,7 @@ function S2DBody({ s }) {
     const cols = [1, 2].map((n) =&gt; ({ title: s["col" + n + "Title"], links: s2dLines(s["col" + n + "Links"]) })).filter((c) =&gt; c.title || c.links.length);
     const wa = String(s.whatsapp || "").replace(/[^0-9]/g, "");
     const contact = [];
-    if (s.address) contact.push(&lt;li key="a"&gt;{s.address}&lt;/li&gt;);
+    String(s.address || "").split("\n").map((l) =&gt; l.trim()).filter(Boolean).forEach((l, i) =&gt; contact.push(&lt;li key={"a" + i}&gt;{l}&lt;/li&gt;));
     if (s.phone) contact.push(&lt;li key="p"&gt;&lt;a href={"tel:" + String(s.phone).replace(/[^0-9+]/g, "")}&gt;{s.phone}&lt;/a&gt;&lt;/li&gt;);
     if (wa) contact.push(&lt;li key="w"&gt;&lt;a href={"https://wa.me/" + wa} target="_blank" rel="noopener"&gt;WhatsApp&lt;/a&gt;&lt;/li&gt;);
     if (s.email) contact.push(&lt;li key="e"&gt;&lt;a href={"mailto:" + s.email}&gt;{s.email}&lt;/a&gt;&lt;/li&gt;);
@@ -8210,7 +8217,7 @@ function App() {
 
 </textarea>
 
-<script src="./tema.js?v=66"></script>
+<script src="./tema.js?v=67"></script>
 <script type="importmap">
 {
   "imports": {
@@ -10354,7 +10361,7 @@ function LoaderOverlay({ cfg, simulate, contained, onDone, onClose }) {
   if (gone) return null;
   return (
     <div ref={rootRef} className={"ldr" + (contained ? " ldr--contained" : "") + (cfg.style === "fiesta" ? " ldr--fiesta" : "")} onClick={onClose}
-      style={{ "--ldr-bg": cfg.background || "#05070f", "--ldr-line": cfg.lineColor || "#ffffff", "--ldr-font": cfg.font || "'Space Grotesk', sans-serif",
+      style={{ "--ldr-bg": cfg.background || "#05070f", "--ldr-line": cfg.lineColor || "#ffffff", "--ldr-num": cfg.numColor || cfg.lineColor || "#ffffff", "--ldr-font": cfg.font || "'Space Grotesk', sans-serif",
         ...(cfg.style === "fiesta" ? { "--f-tit": cfg.fTitulo || "#3F8A28", "--f-sub": cfg.fSub || "#5b7a52", "--f-num": cfg.fNum || "#3F8A28", "--f-suelo": cfg.fSuelo || "#7CC23A", "--f-barra": cfg.fBarra || "#F5C93A" } : {}) }}>
       <div ref={bgRef} className="ldr__bg" />
       {cfg.style === "fiesta" ? <div ref={fxRef} className="ldrf" /> : <>
@@ -10586,7 +10593,7 @@ const DEFAULT_LOADER = { enabled: true, svg: "", background: "#05070f", lineColo
   /* estilo "Fiesta" (opcional; por defecto sigue el clásico) */
   style: "classic", fMensajes: LDR_FX_MSGS, fConfeti: true, fFestejos: [30, 70], fImg: "", fTitulo: "#3F8A28", fSub: "#5b7a52", fNum: "#3F8A28",
   fBarraOn: true, fBarra: "#F5C93A", fSueloOn: true, fSuelo: "#7CC23A", fPaleta: LDR_FX_PAL };
-const LDR_CLASSIC_KEYS = ["enabled", "svg", "background", "lineColor", "font", "lineWidth", "minMs", "showNumber"];
+const LDR_CLASSIC_KEYS = ["enabled", "svg", "background", "lineColor", "numColor", "font", "lineWidth", "minMs", "showNumber"];
 /* Bloques @GEN:LOADER y @GEN:LOADER_CSS de la plantilla: pantalla de carga con tu SVG y el contador 000 → 100. */
 function generateLoaderCode(loader) {
   const merged = { ...DEFAULT_LOADER, ...loader };
@@ -11533,8 +11540,8 @@ function buildFullHtml(boneCode, scenesCode, movementCode, scrollLengthCode, obj
       tpl.slice(im0, im1).replace(/"(https:\/\/esm\.sh\/[^"]+)"/g, (_, u) => { if (urls.indexOf(u) < 0) urls.push(u); return _; });
       const glbs = [];
       String(objectsCode || "").replace(/url:\s*"(\.\/[^"]+\.glb)"/g, (_, u) => { if (glbs.indexOf(u) < 0) glbs.push(u); return _; });
-      const warm = '<script>try{var q=new URLSearchParams(location.search).get("q"),c=(q==="2"?false:(q==="1"||q==="0")?true:(window.matchMedia&&matchMedia("(pointer: coarse)").matches))?"lite":"full";["json","bin.gz"].forEach(function(e){var l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";l.href="./bk-"+c+"."+e;document.head.appendChild(l);});}catch(e){}</' + 'script>';
-      const pre = ['<link rel="preconnect" href="https://esm.sh" crossorigin />'].concat(urls.map((u) => '<link rel="modulepreload" crossorigin href="' + u + '" />'), glbs.map((u) => '<link rel="preload" as="fetch" crossorigin href="' + u + '" />'), [warm]).join("\n");
+      const warm = '<script>try{var q=new URLSearchParams(location.search).get("q"),c=(q==="2"?false:(q==="1"||q==="0")?true:true)?"lite":"full";["json","bin.gz"].forEach(function(e){var l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";l.href="./bk-"+c+"."+e;document.head.appendChild(l);});}catch(e){}</' + 'script>';
+      const pre = ['<link rel="preconnect" href="https://esm.sh" crossorigin />'].concat(urls.map((u) => '<link rel="modulepreload" crossorigin href="' + u + '" />'), [warm]   /* sin preload de modelos .glb: competían con el código y en celu quedaba negro; el 3D los baja solo */).join("\n");
       tpl = tpl.slice(0, im0) + pre + "\n" + tpl.slice(im0);
     }
   } catch (e) { /* si falla, el sitio se exporta igual, sin precargas */ }
@@ -11546,6 +11553,8 @@ function buildFullHtml(boneCode, scenesCode, movementCode, scrollLengthCode, obj
   }
   /* Pre-cargador: el "000" solo si el loader lo muestra. */
   if (/"showNumber":\s*false/.test(loaderCode) || /"style":\s*"fiesta"/.test(loaderCode)) tpl = tpl.replace('<div id="pre-ldr"><span>000</span></div>', '<div id="pre-ldr"></div>');
+  /* Con el loader apagado, nada de contador «000» ni fondo del pre-cargador. */
+  if (/"enabled":\s*false/.test(loaderCode)) tpl = tpl.replace('<div id="pre-ldr"><span>000</span></div>', '<div id="pre-ldr"></div>').replace('</head>', '<style>#pre-ldr{display:none!important}</style>\n</head>');
   /* El sitio sale ya compilado: el visitante no espera a que Babel traduzca todo el código en su navegador
      (en un celular eran varios segundos de loader). Si algo fallara, queda la versión de siempre. */
   try {
@@ -11850,7 +11859,8 @@ function LoaderFields({ loader, setLoaderField, onPreview }) {
         {loader.svg && <button className="mini" onClick={() => setLoaderField("svg", "")}>Quitar</button>}
       </div>
       <ColorRow label="Fondo" value={loader.background || "#05070f"} onChange={(v) => setLoaderField("background", v)} />
-      <ColorRow label="Líneas y número" value={loader.lineColor || "#ffffff"} onChange={(v) => setLoaderField("lineColor", v)} />
+      <ColorRow label="Líneas" value={loader.lineColor || "#ffffff"} onChange={(v) => setLoaderField("lineColor", v)} />
+      <ColorRow label="Números" value={loader.numColor || loader.lineColor || "#ffffff"} onChange={(v) => setLoaderField("numColor", v)} />
       <FontSelect label="Fuente" value={loader.font || "'Space Grotesk', sans-serif"} onChange={(v) => setLoaderField("font", v)} />
       <Slider label="Grosor línea" min={0.6} max={4} step={0.1} value={loader.lineWidth ?? 1.4} onChange={(v) => setLoaderField("lineWidth", v)} />
       <Switch checked={loader.showNumber !== false} onChange={(v) => setLoaderField("showNumber", v)} label="Mostrar número 000 → 100" />
@@ -12613,7 +12623,7 @@ function suiDrawFooter(c, o, p) {
   // contenido
   const links = (txt) => String(txt || "").split("\n").map((l) => l.split("|")[0].trim()).filter(Boolean);
   const col1 = links(s.col1Links), col2 = links(s.col2Links);
-  const contact = [s.address, s.phone && ("WhatsApp " + s.phone), s.email].filter(Boolean);
+  const contact = [...String(s.address || "").split("\n").map((l) => l.trim()).filter(Boolean), s.phone && ("WhatsApp " + s.phone), s.email].filter(Boolean);
   c.save(); c.font = "400 " + 14.5 * k + "px " + ff;
   const textLines = suiWrap(c, s.text, Math.min(inner, 300 * k));
   const lh = 15 * k * 1.55;
