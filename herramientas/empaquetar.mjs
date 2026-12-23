@@ -25,7 +25,8 @@ h = h.replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, '');
 // el código ya va en app.js: las precargas de esm.sh sobran (bajaban todo dos veces)
 h = h.replace(/<link rel="(modulepreload|preconnect)"[^>]*esm\.sh[^>]*>\s*/g, '');
 h = h.replace(/<script[^>]*src="[^"]*lenis[^"]*"[^>]*><\/script>/, '<script src="./lenis.min.js"></script>');
-const preload = '';   // sin preload de modelos: competían con app.js y en celu quedaba negro (el 3D los baja solo; con preload se bajaban dos veces)
+const preload = '';
+h = h.replace(/<link rel="preload" as="fetch" crossorigin(="anonymous")? href="\.\/assets\/models\/[^"]+\.glb"\s*\/?>\s*/g, '');   // los que dejaba el editor al publicar   // sin preload de modelos: competían con app.js y en celu quedaba negro (el 3D los baja solo; con preload se bajaban dos veces)
 const pre = `${preload}<script>
 /* Contador desde el primer segundo: mide la descarga real del código (hasta el 35 por ciento); después el cargador sigue desde ese número, sin volver a cero.
    Las piezas SVG ya armadas (bk-lite / bk-full) también se empiezan a bajar acá. */
