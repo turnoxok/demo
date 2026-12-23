@@ -445,6 +445,28 @@ function pcArmar_(id, d, url, b, leer, nuevo, nuevoB64, blobSha) {
   nuevo('404.html', '<!doctype html><meta charset="utf-8"><title>' + pcEsc_(x.nombre) + '</title><script>(function(){var p=/^(.*?)\\/(panel|reservar)\\/([a-z0-9][a-z0-9-]{2,29})\\/?$/.exec(location.pathname);if(p){location.replace(p[1]+"/"+p[2]+"/"+location.hash);return}var m=/^(.*?)\\/([a-z0-9][a-z0-9-]{2,29})\\/?$/.exec(location.pathname);if(m)location.replace(m[1]+"/"+location.hash);else location.replace("./")})();</script>');
   return x;
 }
+/** Ficha → «Rehacer ícono e imagen»: vuelve a armar ícono, imagen para compartir, títulos, Google e IA y panel instalable en el sitio de un cliente
+    creado con «Pasar a cliente» desde el 23/12 (los sitios anteriores tienen cosas hechas a mano y no se tocan desde acá). */
+function marcaSitio_(b) {
+  var id = idOk_(b.id), f = id && fichaArchivo_(id); if (!f) return { ok: false, mensaje: 'Esa demo no existe.' };
+  var d = JSON.parse(f.getBlob().getDataAsString());
+  if (!d.repo || !d.repoUrl) return { ok: false, mensaje: 'Todavía no tiene sitio.' };
+  if (d.vinculado || String(d.clienteDesde || '') < '2026-12-23') return { ok: false, mensaje: 'Este sitio es anterior y tiene cosas hechas a mano: esto se hace desde su chat.' };
+  var gp = PropertiesService.getScriptProperties(), dueno = gp.getProperty('ghUser'); if (!gp.getProperty('ghToken') || !dueno) return { ok: false, mensaje: 'Primero conectá GitHub en Ajustes.' };
+  var R = '/repos/' + dueno + '/' + d.repo, tr = gh_('GET', R + '/git/trees/main?recursive=1'); if (tr.code !== 200 || !tr.json || tr.json.truncated) return { ok: false, mensaje: 'No pude leer su sitio.' };
+  var arbol = tr.json, cambios = [];
+  var blobSha = function (p) { var e = arbol.tree.filter(function (x) { return x.path === p && x.type === 'blob'; })[0]; return e && e.sha; };
+  var leer = function (p) { var sh = blobSha(p); if (!sh) throw new Error('Falta ' + p); var g = gh_('GET', R + '/git/blobs/' + sh); if (g.code !== 200) throw new Error('No pude leer ' + p); return Utilities.newBlob(Utilities.base64Decode(g.json.content.replace(/\n/g, ''))).getDataAsString(); };
+  var nuevo = function (p, texto) { var bl = gh_('POST', R + '/git/blobs', { content: Utilities.base64Encode(Utilities.newBlob(texto).getBytes()), encoding: 'base64' }); if (bl.code !== 201) throw new Error('No pude subir ' + p); cambios.push({ path: p, mode: '100644', type: 'blob', sha: bl.json.sha }); };
+  var nuevoB64 = function (p, b64) { var bl = gh_('POST', R + '/git/blobs', { content: b64, encoding: 'base64' }); if (bl.code !== 201) throw new Error('No pude subir ' + p); cambios.push({ path: p, mode: '100644', type: 'blob', sha: bl.json.sha }); };
+  if (!pcB64_(b.favicon, 'png') || !pcB64_(b.og, 'jpeg')) return { ok: false, mensaje: 'No llegaron el ícono y la imagen. Recargá el admin y probá de nuevo.' };
+  pcArmar_(id, d, d.repoUrl, b, leer, nuevo, nuevoB64, blobSha);
+  var ref = gh_('GET', R + '/git/ref/heads/main'), cm0 = gh_('GET', R + '/git/commits/' + ref.json.object.sha);
+  var tn = gh_('POST', R + '/git/trees', { base_tree: cm0.json.tree.sha, tree: cambios }); if (tn.code !== 201) return { ok: false, mensaje: 'No pude armar el cambio (' + tn.code + ').' };
+  var cm = gh_('POST', R + '/git/commits', { message: 'Ícono, imagen para compartir y títulos de ' + d.nombre, tree: tn.json.sha, parents: [ref.json.object.sha] }); if (cm.code !== 201) return { ok: false, mensaje: 'No pude guardar el cambio.' };
+  var up = gh_('PATCH', R + '/git/refs/heads/main', { sha: cm.json.sha, force: false }); if (up.code !== 200) return { ok: false, mensaje: 'No pude publicar el cambio.' };
+  return { ok: true, data: { archivos: cambios.length } };
+}
 /** Datos para Google del 3D del cliente: si todavía son los del molde (Planeta Niños / tuweeb), se ponen los suyos. */
 function pcSeo_(p, x, url, conImg) {
   var so = p.seo; if (!so || !/planeta ?ni[ñn]os|oro verde|tuweeb/i.test(JSON.stringify(so))) return false;
@@ -918,6 +940,7 @@ function admin_(b) {
     var gs = PropertiesService.getScriptProperties(); gs.setProperty('ghToken', tk); gs.setProperty('ghUser', login);
     return { ok: true, data: { configurado: true, usuario: login } };
   }
+  if (a === 'adminMarcaSitio') { try { return marcaSitio_(b); } catch (e) { return { ok: false, mensaje: 'No se pudo: ' + String(e.message || e).slice(0, 120) }; } }
   if (a === 'adminPintor') {   // pintor de la marca en el 3D: prendido en las demos; en cada cliente se puede apagar para que el 3D se vea con los colores del editor
     var ip = idOk_(b.id), fp = ip && fichaArchivo_(ip); if (!fp) return { ok: false, mensaje: 'Esa demo no existe.' };
     var dp = JSON.parse(fp.getBlob().getDataAsString());
