@@ -490,11 +490,19 @@ function mailArmar_(r, evento, cfg) {
   var fila = function (k, v) { return v ? '<tr><td style="padding:7px 0;color:#6b6480;font-size:14px;width:38%;vertical-align:top">' + k + '</td><td style="padding:7px 0;color:#1d1530;font-size:15px;font-weight:bold">' + v + '</td></tr>' : ''; };
   var extras = (r.ninosExtra || 0) + (r.adultosExtra || 0) ? ((r.ninosExtra ? r.ninosExtra + ' niño' + (r.ninosExtra > 1 ? 's' : '') : '') + (r.ninosExtra && r.adultosExtra ? ' y ' : '') + (r.adultosExtra ? r.adultosExtra + ' adulto' + (r.adultosExtra > 1 ? 's' : '') : '') + ' extra') : '';
   var saldo = r.total - r.pagado;
+  /* salón y dirección de ese salón (solo si hay más de un salón activo / fila direccionPorSalon en Config) */
+  var salNom = '', dirSal = '';
+  try {
+    var sals = leerOpc_('Salones').filter(function (x) { return x.activo !== false; }), salR = sals.filter(function (x) { return x.id === r.salonId; })[0];
+    if (salR && sals.length > 1) salNom = String(salR.nombre || '').replace(/\s*\([^)]*\)\s*$/, '');
+    leerOpc_('Config').forEach(function (f) { if (f.clave === 'direccionPorSalon') { try { dirSal = String((JSON.parse(f.valor || '{}') || {})[r.salonId] || '').trim(); } catch (e) {} } });
+  } catch (e) {}
+  var dirPie = dirSal || cfg.direccion;
   var h = '<div style="background:#f3f0f8;padding:24px 12px;font-family:Arial,Helvetica,sans-serif"><div style="max-width:540px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(29,21,48,.12)">' +
     '<div style="background:' + col + ';padding:22px 24px;text-align:center">' + (cfg.logoUrl && /^https?:/.test(cfg.logoUrl) ? '<img src="' + mailEsc_(cfg.logoUrl) + '" alt="' + mailEsc_(cfg.nombre) + '" height="64" style="height:64px;width:auto;max-width:240px;display:inline-block;border:0">' : '<span style="font-size:22px;font-weight:bold;color:' + txtCol + '">' + mailEsc_(cfg.nombre) + '</span>') + '</div>' +
     '<div style="padding:26px 24px 8px"><h1 style="margin:0 0 6px;font-size:23px;color:#1d1530">' + titulo + '</h1><p style="margin:0;color:#4b4560;font-size:15px;line-height:1.5">Hola ' + mailEsc_(String(r.nombre).split(' ')[0]) + '! ' + (ok ? 'Ya tenés tu fecha reservada en ' : 'Gracias por elegir ') + mailEsc_(cfg.nombre) + '.</p></div>' +
     '<div style="padding:8px 24px"><div style="background:#f7f5fb;border-radius:12px;padding:6px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">' +
-    fila('Fecha', mailEsc_(mailFecha_(r.fecha))) + fila('Horario', mailEsc_(r.inicio + ' a ' + r.fin + ' hs')) + (r.planMonto > 0 && extras ? fila('Combo', mailEsc_(String(r.plan).replace(/ · pago total.*$/, '')) + ' · ' + mailPlata_(r.planMonto)) + fila('Extras', mailEsc_(extras) + ' · ' + mailPlata_(r.extrasMonto)) + (r.planMonto + r.extrasMonto > r.total ? fila('Descuento por pago total', '- ' + mailPlata_(r.planMonto + r.extrasMonto - r.total)) : '') : fila('Combo', mailEsc_(r.plan))) +
+    fila('Fecha', mailEsc_(mailFecha_(r.fecha))) + fila('Horario', mailEsc_(r.inicio + ' a ' + r.fin + ' hs')) + fila('Salón', mailEsc_(salNom)) + fila('Dirección', mailEsc_(dirSal)) + (r.planMonto > 0 && extras ? fila('Combo', mailEsc_(String(r.plan).replace(/ · pago total.*$/, '')) + ' · ' + mailPlata_(r.planMonto)) + fila('Extras', mailEsc_(extras) + ' · ' + mailPlata_(r.extrasMonto)) + (r.planMonto + r.extrasMonto > r.total ? fila('Descuento por pago total', '- ' + mailPlata_(r.planMonto + r.extrasMonto - r.total)) : '') : fila('Combo', mailEsc_(r.plan))) +
     fila('Cumpleañero/a', r.ninoNombre ? mailEsc_(r.ninoNombre) + (r.ninoEdad ? ' · cumple ' + r.ninoEdad + ' años' : '') : '') + fila('Invitados', r.personas ? String(r.personas) : '') + fila('Comentarios', mailEsc_(r.nota)) +
     fila('Total', mailPlata_(r.total)) + (r.sena > 0 && r.sena < r.total ? fila('Seña', mailPlata_(r.sena)) : '') + (r.pagado ? fila('Pagado', mailPlata_(r.pagado)) : '') + (saldo > 0 && r.pagado ? fila('Saldo', mailPlata_(saldo)) : '') +
     '</table></div></div>' +
@@ -502,7 +510,7 @@ function mailArmar_(r, evento, cfg) {
     (cfg.textoConfirmacion ? '<p style="padding:10px 24px 0;margin:0;color:#4b4560;font-size:14px;line-height:1.5">' + mailEsc_(cfg.textoConfirmacion) + '</p>' : '') +
     '<div style="padding:18px 24px 6px;text-align:center"><div style="color:#6b6480;font-size:13px">Tu código de reserva</div><div style="font-size:30px;font-weight:bold;letter-spacing:4px;color:#1d1530;margin:4px 0 14px">' + mailEsc_(r.codigo) + '</div>' +
     (link ? '<a href="' + mailEsc_(link) + '" style="background:' + col + ';color:' + txtCol + ';padding:14px 26px;border-radius:10px;text-decoration:none;display:inline-block;font-weight:bold;font-size:16px">Ver mi reserva</a><div style="margin-top:12px;font-size:12px;color:#6b6480;word-break:break-all">O copiá este link: <a href="' + mailEsc_(link) + '" style="color:#6b6480">' + mailEsc_(link) + '</a></div>' : '') + '</div>' +
-    '<div style="padding:18px 24px 24px;text-align:center;color:#8a8498;font-size:12px;border-top:1px solid #eee;margin-top:18px">' + mailEsc_(cfg.nombre) + (cfg.direccion ? ' · ' + mailEsc_(cfg.direccion) : '') + '<br>Hecho con tuweeb</div></div></div>';
+    '<div style="padding:18px 24px 24px;text-align:center;color:#8a8498;font-size:12px;border-top:1px solid #eee;margin-top:18px">' + mailEsc_(cfg.nombre) + (dirPie ? ' · ' + mailEsc_(dirPie) : '') + '<br>Hecho con tuweeb</div></div></div>';
   return h;
 }
 function notificar_(r, evento) {
