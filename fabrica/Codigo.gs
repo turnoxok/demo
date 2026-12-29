@@ -316,14 +316,17 @@ function pasarCliente_(b) {
   arbol.tree.forEach(function (x) { if (x.type === 'blob' && PC_QUITAR.test(x.path)) cambios.push({ path: x.path, mode: x.mode, type: 'blob', sha: null }); });
   // 5. su código fijo: la web ya sabe quién es sin necesitar ?d=
   var tema = leer('tema.js'); if (tema.split("String(q.d||'')").length !== 2) return { ok: false, mensaje: 'No pude fijar el código del sitio (cambió tema.js). Avisame.' };
-  nuevo('tema.js', 'window.TUWEEB_CLIENTE=true;\n/* link limpio: ?d=' + id + ' sobra en su propio sitio */ try{(function(){var u=new URLSearchParams(location.search);if(u.get("d")===' + JSON.stringify(id) + '&&history.replaceState){u.delete("d");var s=u.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash)}})()}catch(e){}\n' + tema.replace("String(q.d||'')", "String(q.d||'" + id + "')"));
-  // 6. su 3D, si lo tiene guardado
+  nuevo('tema.js', 'window.TUWEEB_CLIENTE=true;\n/* link limpio: ?d=' + id + ' sobra en su propio sitio */ try{(function(){var u=new URLSearchParams(location.search);if(u.get("d")===' + JSON.stringify(id) + '&&!/editor\\.html$/.test(location.pathname)&&history.replaceState){u.delete("d");var s=u.toString();history.replaceState(null,"",location.pathname+(s?"?"+s:"")+location.hash)}})()}catch(e){}\n' + tema.replace("String(q.d||'')", "String(q.d||'" + id + "')"));
+  // 6. su 3D (el guardado o, si no tiene, el del molde), sin datos de Planeta Niños
   var p3 = p3dLeer_(id).data;
-  if (p3 && p3.existe && p3.texto) {
-    var ed = leer('editor.html'), rx = /(<script id="embedded-project-b64" type="text\/plain">)[^<]*(<\/script>)/;
-    var txt3 = p3.texto; try { var pj = JSON.parse(txt3); if (pj && pcSeo_(pj, datosPc, urlSitio, !!pcB64_(b.og, 'jpeg'))) txt3 = JSON.stringify(pj); } catch (e3) {}
-    if (rx.test(ed)) nuevo('editor.html', ed.replace(rx, function (m, a, c) { return a + Utilities.base64Encode(Utilities.newBlob(txt3).getBytes()) + c; }));
-  }
+  try {
+    var ed = leer('editor.html'), rx = /(<script id="embedded-project-b64" type="text\/plain">)([^<]*)(<\/script>)/, m6 = rx.exec(ed);
+    var txt3 = p3 && p3.existe && p3.texto ? p3.texto : (m6 ? Utilities.newBlob(Utilities.base64Decode(m6[2])).getDataAsString() : '');
+    if (txt3 && m6) {
+      try { var pj = JSON.parse(txt3); pcSeo_(pj, datosPc, urlSitio, !!pcB64_(b.og, 'jpeg')); pcNeutro_(pj, datosPc, urlSitio); txt3 = JSON.stringify(pj); } catch (e3) {}
+      nuevo('editor.html', ed.replace(rx, function (m, a, c0, c) { return a + Utilities.base64Encode(Utilities.newBlob(txt3).getBytes()) + c; }));
+    }
+  } catch (e6) {}
   // 7. su dominio
   if (dominio) nuevo('CNAME', dominio + '\n');
   // 7a. lo propio del cliente: ícono, títulos y vista al compartir, Google e IA, panel instalable, link limpio
@@ -426,10 +429,11 @@ function pcArmar_(id, d, url, b, leer, nuevo, nuevoB64, blobSha) {
   if (og) nuevoB64('assets/marca/og.jpg', og);
   Object.keys(pgs).forEach(function (p) {
     if (!blobSha(p)) return;
-    var h = pcMeta_(leer(p), x, pgs[p], url, google, !!og);
+    var h = pcLimpiar_(pcMeta_(leer(p), x, pgs[p], url, google, !!og), x, url, 'html');
     if (p === 'planes.html') h = h.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\s*/g, '').replace(/<\/head>/, function () { return pcJsonLd_(x, url, !!og) + '\n</head>'; });
     nuevo(p, h);
   });
+  try { if (blobSha('app.js')) nuevo('app.js', pcLimpiar_(leer('app.js'), x, url, 'js')); } catch (eapp) {}
   nuevo('robots.txt', 'User-agent: *\nAllow: /\nDisallow: /panel/\nDisallow: /editor.html\n\nSitemap: ' + url + 'sitemap.xml\n');
   nuevo('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ['', 'planes.html', 'reservar/', 'galeria.html', 'invitacion.html', 'mapa.html'].map(function (u) { return '  <url><loc>' + pcEsc_(url + u) + '</loc></url>'; }).join('\n') + '\n</urlset>\n');
   nuevo('llms.txt', pcLlms_(x, url));
@@ -468,6 +472,30 @@ function marcaSitio_(b) {
   return { ok: true, data: { archivos: cambios.length } };
 }
 /** Datos para Google del 3D del cliente: si todavía son los del molde (Planeta Niños / tuweeb), se ponen los suyos. */
+/** Saca los datos de Planeta Niños (el molde) y pone los del salón. modo: 'html' (escapa), 'js' (dentro de comillas) o 'raw'. */
+function pcLimpiar_(t, x, url, modo) {
+  if (!t || !/planeta|oro verde|cisnes|6222263|622 22 63/i.test(t)) return t;
+  var es = function (v) { v = String(v || ''); return modo === 'html' ? pcEsc_(v).replace(/'/g, '&#39;') : modo === 'js' ? JSON.stringify(v).slice(1, -1) : v; };
+  var lugar = x.lugar || x.ciudad || '', dir = x.direccion ? x.direccion + (lugar && x.direccion.toLowerCase().indexOf((x.ciudad || '§').toLowerCase()) < 0 ? ', ' + lugar : '') : (lugar || 'Tu dirección');
+  var w = x.whatsapp || '', loc = w.replace(/^54(9)?/, ''), wTxt = loc.length === 10 ? loc.slice(0, 3) + ' ' + loc.slice(3, 6) + ' ' + loc.slice(6) : loc;
+  var nom = x.nombre || 'Tu salón', mapa = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(nom + ', ' + dir);
+  var waUrl = 'https://wa.me/' + w + '?text=' + encodeURIComponent('Hola! Quiero consultar por un festejo en ' + nom);
+  t = t.replace(/https:\/\/www\.google\.com\/maps\/search\/\?api=1&(amp;)?query=[^"'`\s<)]*(Cisnes|Oro)[^"'`\s<)]*/g, function () { return es(mapa); })
+       .replace(/https:\/\/wa\.me\/5493436222263(\?text=[^"'`\s<)]*)?/g, function (m0, q) { return q ? es(waUrl) : 'https://wa.me/' + w; });
+  var R = [['https://www.tuweeb.com/planetaninos/', url], ['Av. Los Cisnes 2351, Oro Verde, Entre Ríos', dir], ['Av. Los Cisnes 2351, Oro Verde, Entre R\\xEDos', dir], ['Av. Los Cisnes 2351, Oro Verde', dir],
+    ['+5493436222263', '+' + w], ['5493436222263', w], ['343 622 22 63', wTxt], [' ¡Tu fiesta, en otro planeta!', ''], [' \\xA1Tu fiesta, en otro planeta!', ''],
+    ['Oro Verde, Entre Ríos', lugar], ['Oro Verde, Entre R\\xEDos', lugar], [' en Oro Verde', lugar ? ' en ' + lugar : ''], ['Oro Verde', x.ciudad || lugar],
+    ['Planeta Niños', nom], ['Planeta Ni\\xF1os', nom], ['Planeta Ni&ntilde;os', nom]];
+  R.forEach(function (r) { t = t.split(r[0]).join(es(r[1])); });
+  return t;
+}
+/** Lo mismo en el 3D guardado: todos los textos del proyecto (pie, menú, botón de WhatsApp, Google). */
+function pcNeutro_(p, x, url) {
+  var ir = function (o) { if (!o || typeof o !== 'object') return; Object.keys(o).forEach(function (k) { var v = o[k]; if (typeof v === 'string') o[k] = pcLimpiar_(v, x, url, 'raw'); else ir(v); }); };
+  ir(p);
+  if (p.seo && /tuweeb\.com\/planetaninos/.test(String(p.seo.logo || ''))) p.seo.logo = url + 'assets/models/favicon.png';
+  return p;
+}
 function pcSeo_(p, x, url, conImg) {
   var so = p.seo; if (!so || !/planeta ?ni[ñn]os|oro verde|tuweeb/i.test(JSON.stringify(so))) return false;
   var en = x.lugar ? ' en ' + x.lugar : '';

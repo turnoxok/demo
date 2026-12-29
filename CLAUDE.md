@@ -65,6 +65,7 @@ Ante un problema de lentitud o peso: pensar qué haría un especialista en 3D y 
 - Link corto `demo.tuweeb.com/<id>` no es una página real (es `404.html` que redirige): WhatsApp no muestra la vista previa. Mandar siempre `?d=`.
 
 ## Estado actual y pendientes
+- 29/12: «Pasar a cliente» más limpio: (1) el link limpio de tema.js ya no saca el ?d= en editor.html (antes desaparecían «Guardar en la ficha» y «Publicar en su web»); (2) el 3D que va en editor.html del cliente es el suyo o, si no tiene, el del molde, y siempre pasa por pcSeo_ + pcNeutro_; (3) pcLimpiar_ saca de index, invitación, demás páginas y app.js los datos de Planeta Niños (nombre, Oro Verde, Av. Los Cisnes, su WhatsApp, links de mapa y WhatsApp) y pone los del salón. También lo hace «Rehacer ícono e imagen». Antes de pasar: logo final, dirección y WhatsApp en la ficha.
 - 28/12: primer mensaje de la demo (crear → botón 1) cambiado a la promo de fin de año: 20% OFF, $60.000 para congelar la web 3D, cierra con «quiero saber más».
 - Pendiente: "Cliente" en el admin hoy significa "compró"; si se pasa sin pago corren cobros y vencimientos igual. No hay estado para "le estoy haciendo un avance".
 - Pendiente: probar publicar una web de cliente desde el editor con el motor nuevo.
