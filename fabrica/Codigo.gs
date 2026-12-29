@@ -476,7 +476,8 @@ function marcaSitio_(b) {
 function pcLimpiar_(t, x, url, modo) {
   if (!t || !/planeta|oro verde|cisnes|6222263|622 22 63/i.test(t)) return t;
   var es = function (v) { v = String(v || ''); return modo === 'html' ? pcEsc_(v).replace(/'/g, '&#39;') : modo === 'js' ? JSON.stringify(v).slice(1, -1) : v; };
-  var lugar = x.lugar || x.ciudad || '', dir = x.direccion ? x.direccion + (lugar && x.direccion.toLowerCase().indexOf((x.ciudad || '§').toLowerCase()) < 0 ? ', ' + lugar : '') : (lugar || 'Tu dirección');
+  var sinT = function (v) { return String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+  var lugar = x.lugar || x.ciudad || '', dir = x.direccion ? x.direccion + (lugar && sinT(x.direccion).indexOf(sinT(x.ciudad || '§')) < 0 ? ', ' + lugar : '') : (lugar || 'Tu dirección');
   var w = x.whatsapp || '', loc = w.replace(/^54(9)?/, ''), wTxt = loc.length === 10 ? loc.slice(0, 3) + ' ' + loc.slice(3, 6) + ' ' + loc.slice(6) : loc;
   var nom = x.nombre || 'Tu salón', mapa = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(nom + ', ' + dir);
   var waUrl = 'https://wa.me/' + w + '?text=' + encodeURIComponent('Hola! Quiero consultar por un festejo en ' + nom);
