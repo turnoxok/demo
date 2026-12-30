@@ -494,6 +494,7 @@ function pcLimpiar_(t, x, url, modo) {
 function pcNeutro_(p, x, url) {
   var ir = function (o) { if (!o || typeof o !== 'object') return; Object.keys(o).forEach(function (k) { var v = o[k]; if (typeof v === 'string') o[k] = pcLimpiar_(v, x, url, 'raw'); else ir(v); }); };
   ir(p);
+  (p.objects || []).forEach(function (o) { if (o && o.type === 'shape') o.shCast = false; });   // pisos y alfombras: sin sombra cuadrada
   if (p.seo && /tuweeb\.com\/planetaninos/.test(String(p.seo.logo || ''))) p.seo.logo = url + 'assets/models/favicon.png';
   return p;
 }
