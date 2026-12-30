@@ -44,6 +44,7 @@ details.acc .card>h3.sec:first-child{display:none}
 </head>
 <body>
 <div id="app"></div>
+<script>document.addEventListener('input',function(e){var t=e.target;if(t&&t.tagName==='INPUT'&&t.type==='text'&&t.inputMode==='numeric'){var v=t.value.replace(/\D/g,'');if(v!==t.value)t.value=v}},true);</script>
 <script>
 (function(){
 var F="https://script.google.com/macros/s/AKfycbyTcTreVN0lQHTxzxbIEGoyF7g7UCDmAZekwLk_10tdAQSR3SbHWt-_bg1wr3ueZ9VK/exec";
@@ -229,7 +230,7 @@ function regSeccion(id,tipo,lista,recargar){
   function pintar(){
     var f=edit||{},tit=h('input',{type:'text',placeholder:C.tit,maxlength:'120',value:f.titulo||''}),det=tipo==='presupuesto'?(function(t){t.value=f.detalle||'';return t})(h('textarea',{placeholder:'Detalle: un renglón por cosa. Ej:\nSalones 1 y 2: $890.000\nSalón 3: $380.000\nIncluye: web 3D, reservas y panel',maxlength:'3000',rows:'6',style:'width:100%'})):h('input',{type:'text',placeholder:C.det,maxlength:'600',value:f.detalle||''}),
       est=C.est?h('select',null,h('option',{value:''},C.estL+'…'),C.est.map(function(o){return h('option',{value:o,selected:f.estado===o},o)})):null,
-      mto=C.monto?h('input',{type:'number',inputmode:'numeric',min:'0',placeholder:'Monto',value:f.monto||''}):null,
+      mto=C.monto?h('input',{type:'text',inputmode:'numeric',min:'0',placeholder:'Monto',value:f.monto||''}):null,
       arch=C.arch?h('input',{type:'file',accept:C.png?'image/png,image/jpeg,image/webp':'image/*,application/pdf'}):null;
     var guardar=h('button',{class:'btn sm',onclick:function(){var b=this;if(!C.tituloOpc&&!tit.value.trim())return toast('Completá '+C.tit.toLowerCase(),'err');
       run(b,function(){return leerArchivo(arch&&arch.files[0],C.png).then(function(a){return call('adminReg',{id:id,tipo:tipo,rid:f.rid||'',titulo:tit.value,detalle:det.value,estado:est?est.value:'',monto:mto?Number(mto.value)||0:0,datos:a&&a.datos,tipoArchivo:a&&a.tipo,nombre:a&&a.nombre})}).then(function(){toast(f.rid?'Cambios guardados':'Guardado','ok');recargar()})})}},f.rid?'Guardar cambios':'Agregar');
@@ -300,7 +301,7 @@ function boxIA(s){
   function pintar(d){
     if(box.estado)box.estado(d);
     if(!d.conectado)return box.replaceChildren(h('p',{class:'ayuda',style:'margin:0'},'Primero tiene que tener las reservas conectadas (en «Su sitio y reservas»).'));
-    var n=h('input',{type:'number',inputmode:'numeric',min:'1',max:'10000',placeholder:'Cantidad','aria-label':'Cuántos créditos sumar',style:'max-width:12rem'});
+    var n=h('input',{type:'text',inputmode:'numeric',min:'1',max:'10000',placeholder:'Cantidad','aria-label':'Cuántos créditos sumar',style:'max-width:12rem'});
     var bt=h('button',{class:'btn sm',onclick:function(){var b=this,v=parseInt(n.value,10);if(!(v>=1))return toast('Poné cuántos créditos sumar','err');if(!confirm('¿Sumar '+v+' créditos a «'+s.n+'»? Queda en '+(d.saldo+v)+'.'))return;run(b,function(){return call('adminInvIASumar',{id:s.demo,cant:v}).then(function(r){toast('Listo: ahora tiene '+r.saldo+' créditos','ok');IA_SAL[s.demo]=r.saldo;cargar()})})}},'Sumar créditos');
     var cero=d.saldo<=0;
     box.replaceChildren.apply(box,[].concat(
@@ -338,7 +339,7 @@ function ficha(id){
         h('a',{class:'btn sm',href:'../crear/?op=1&s='+encodeURIComponent(id)},s.demo?'Crear demo nueva':'Crear demo'),
         p?h('button',{class:'btn sm line',onclick:function(){VOLVER=function(){ficha(id)};detalle(s.demo)}},'Ver su pedido'+(p.revision>0?' (para revisar)':'')):null));
     if(s.web){demoBox=h('div',{class:'card',style:'margin-top:.7rem'},h('h3',{class:'sec',style:'margin-top:0'},'Sitio web'),h('p',{class:'small muted',style:'margin:.2rem 0'},s.web.replace(/^https?:\/\//,'')),/github\.io/.test(s.web)?h('p',{class:'ayuda',style:'margin:.2rem 0 .5rem'},'Este es el link de GitHub. Si ya tiene su propio dominio, cambialo en «Venta y cobros» para que le llegue el link bueno.'):null,pintorBox(s.demo),h('div',{class:'acts',style:'margin:0 0 .5rem'},h('button',{class:'btn sm line',onclick:function(){var b=this;run(b,function(){return imagenesCliente(s).then(function(im){return call('adminMarcaSitio',Object.assign({id:s.demo,_t:120000},im))}).then(function(){toast('Listo: ícono, imagen para compartir y títulos al día (tarda unos minutos en verse)','ok')})})}},'Rehacer ícono e imagen para compartir')),h('div',{class:'acts'},h('a',{class:'btn sm',target:'_blank',rel:'noopener',href:s.web},'Ver sitio web'),s.w?h('a',{class:'btn sm soft',target:'_blank',rel:'noopener',href:waUrlWeb(s)},'Reenviar por WhatsApp'):null,s.w?h('a',{class:'btn sm line',target:'_blank',rel:'noopener',href:waSolo(s)},'Solo WhatsApp'):null,p?h('button',{class:'btn sm line',onclick:function(){VOLVER=function(){ficha(id)};detalle(s.demo||id)}},'Ver su pedido'+(p.revision>0?' (para revisar)':'')):null))}
-    var ac=h('input',{type:'number',inputmode:'numeric',min:'0',placeholder:(p&&p.total>0)?'Total: '+money(p.total)+' (el del presupuesto de su panel)':'Monto total acordado',value:s.acordado||''}),web=h('input',{type:'url',placeholder:'Link de la web vendida (https://…)',value:s.web||''}),res=h('input',{type:'text',placeholder:'Qué se vendió (ej: salón 3D + dominio)',maxlength:'300',value:s.resumen||''});
+    var ac=h('input',{type:'text',inputmode:'numeric',min:'0',placeholder:(p&&p.total>0)?'Total: '+money(p.total)+' (el del presupuesto de su panel)':'Monto total acordado',value:s.acordado||''}),web=h('input',{type:'url',placeholder:'Link de la web vendida (https://…)',value:s.web||''}),res=h('input',{type:'text',placeholder:'Qué se vendió (ej: salón 3D + dominio)',maxlength:'300',value:s.resumen||''});
     var gv=h('button',{class:'btn sm soft',onclick:function(){var b=this;run(b,function(){return call('adminSalonGuardar',{id:id,acordado:ac.value||0,web:web.value,resumen:res.value}).then(function(){toast('Guardado','ok');recargar()})})}},'Guardar');
     var pedBox=p?h('div',{style:'background:rgba(255,255,255,.06);border-radius:.8rem;padding:.7rem;margin-bottom:.8rem'},h('b',null,'Pagos que hizo desde su panel'),
       h('p',{style:'margin:.3rem 0'},'Confirmado ',h('b',null,money(p.pagado)),' de ',h('b',null,money(p.total)),p.revision>0?[' · para revisar ',h('b',null,money(p.revision))]:null),p.suspendida?h('p',{style:'margin:.3rem 0;color:var(--bad)'},'La web está suspendida'):null,p.proxVenc?h('p',{class:'small muted',style:'margin:.3rem 0'},'Próximo vencimiento: '+textoVenc(p.proxVenc)):null,
@@ -375,7 +376,7 @@ function ficha(id){
   }).catch(function(e){if(e.message!=='sesion')app.replaceChildren(h('p',{class:'empty'},e.message),h('button',{class:'btn soft',onclick:lista},'Volver'))});
 }
 function cobroForm(id,recargar){
-  var m=h('input',{type:'number',inputmode:'numeric',min:'1',placeholder:'Monto'}),dt=h('input',{type:'text',placeholder:'Detalle (ej: cuota 2, seña)',maxlength:'120'}),arch=h('input',{type:'file',accept:'image/*,application/pdf'});
+  var m=h('input',{type:'text',inputmode:'numeric',min:'1',placeholder:'Monto'}),dt=h('input',{type:'text',placeholder:'Detalle (ej: cuota 2, seña)',maxlength:'120'}),arch=h('input',{type:'file',accept:'image/*,application/pdf'});
   var b=h('button',{class:'btn sm',onclick:function(){var bt=this;if(!(Number(m.value)>0))return toast('Poné el monto','err');
     run(bt,function(){return leerArchivo(arch.files[0]).then(function(a){return call('adminCobro',{id:id,monto:Number(m.value),detalle:dt.value,datos:a&&a.datos,tipo:a&&a.tipo,nombre:a&&a.nombre})}).then(function(){toast('Cobro cargado','ok');recargar()})})}},'Cargar cobro');
   return h('div',{style:'margin-top:.8rem;padding-top:.6rem;border-top:1px solid var(--line2)'},h('b',{class:'small'},'Cargar un cobro'),h('div',{style:'display:grid;grid-template-columns:1fr 1.4fr;gap:.4rem;margin:.4rem 0'},m,dt),
@@ -390,7 +391,7 @@ function detalle(id){
     var recargar=function(){detalle(id)};
     var wa=demo.whatsapp?h('a',{class:'btn sm line',target:'_blank',rel:'noopener',href:'https://wa.me/'+String(demo.whatsapp).replace(/\D/g,'')},'WhatsApp'):null;
     var acuerdoBox=function(it){
-      var tot=h('input',{type:'number',inputmode:'numeric',min:'1',value:it.total}),sen=h('input',{type:'number',inputmode:'numeric',min:'1',value:it.sena}),cu=h('input',{type:'number',inputmode:'numeric',min:'1',value:it.cuota||'',placeholder:'Sin cuotas'});
+      var tot=h('input',{type:'text',inputmode:'numeric',min:'1',value:it.total}),sen=h('input',{type:'text',inputmode:'numeric',min:'1',value:it.sena}),cu=h('input',{type:'text',inputmode:'numeric',min:'1',value:it.cuota||'',placeholder:'Sin cuotas'});
       var lab=function(t,i){return h('label',{class:'small muted',style:'display:grid;gap:.2rem'},t,i)};
       var gu=h('button',{class:'btn sm soft',onclick:function(){var b=this;run(b,function(){return call('adminAcuerdo',{id:id,k:it.k,total:Number(tot.value),sena:Number(sen.value),cuota:Number(cu.value)||0}).then(function(){toast('Acuerdo guardado','ok');recargar()})})}},'Guardar acuerdo');
       var rs=it.acordado?h('button',{class:'btn sm line',onclick:function(){var b=this;run(b,function(){return call('adminAcuerdo',{id:id,k:it.k,total:0,sena:0,cuota:0}).then(function(){toast('Volvió al precio de lista','ok');recargar()})})}},'Volver al precio de lista'):null;
@@ -401,7 +402,7 @@ function detalle(id){
       var url=h('input',{type:'url',placeholder:'Link del sitio entregado (https://…)',value:it.url||''}),nota=h('input',{type:'text',placeholder:'Nota para el cliente (opcional)',value:it.nota||'',maxlength:'200'});
       var ent=it.estado==='entregado',bt=h('button',{class:'btn sm '+(ent?'line':''),onclick:function(){var b=this;run(b,function(){return call('adminItem',{id:id,k:it.k,estado:ent?'pedido':'entregado',url:url.value,nota:nota.value}).then(recargar)})}},ent?'Volver a "en preparación"':'Marcar como entregado');
       var guardar=h('button',{class:'btn sm soft',onclick:function(){var b=this;run(b,function(){return call('adminItem',{id:id,k:it.k,url:url.value,nota:nota.value}).then(function(){toast('Guardado','ok')})})}},'Guardar link y nota');
-      var m=h('input',{type:'number',inputmode:'numeric',placeholder:'Monto',min:'1'}),mn=h('input',{type:'text',placeholder:'Detalle (ej: efectivo)',maxlength:'100'});
+      var m=h('input',{type:'text',inputmode:'numeric',placeholder:'Monto',min:'1'}),mn=h('input',{type:'text',placeholder:'Detalle (ej: efectivo)',maxlength:'100'});
       var carga=h('button',{class:'btn sm soft',onclick:function(){var b=this;if(!(Number(m.value)>0))return toast('Poné el monto','err');run(b,function(){return call('adminPagoManual',{id:id,k:it.k,monto:Number(m.value),nota:mn.value}).then(recargar)})}},'Cargar pago recibido');
       return h('div',{class:'card',style:'margin-bottom:.7rem'},h('div',{class:'bar'},h('b',null,NOMBRES[it.k]),h('span',{class:'chip '+(ent?'confirmada':'pendiente')},ent?'Entregado':'Pedido')),
         h('p',{class:'small muted',style:'margin:.3rem 0'},'Pagado '+money(it.confirmado)+' de '+money(it.total)+(it.modo==='sena'&&it.estado!=='entregado'?' (seña '+money(it.sena)+(it.cuota?', en cuotas de '+money(it.cuota):'')+')':'')+(it.revision?' · en revisión '+money(it.revision):'')+(it.falta>0?' · falta '+money(it.falta):'')),
@@ -410,7 +411,7 @@ function detalle(id){
         h('div',{style:'display:grid;grid-template-columns:1fr 1.4fr;gap:.4rem;margin-top:.7rem'},m,mn),h('div',{class:'acts'},carga),acuerdoBox(it))}):[h('p',{class:'empty'},'Todavía no pidió nada.')];
     var seccionPagos=pagos.length?pagos.map(function(p){
       var ch={confirmado:['Confirmado','confirmada'],revision:['Para revisar','pendiente'],rechazado:['Rechazado','cancelada']}[p.estado]||[p.estado,''];
-      var monto=h('input',{type:'number',value:p.monto,min:'1',style:'max-width:9rem'}),nota=h('input',{type:'text',value:p.nota||'',placeholder:'Nota (se manda por mail)',maxlength:'200'});
+      var monto=h('input',{type:'text',inputmode:'numeric',value:p.monto,min:'1',style:'max-width:9rem'}),nota=h('input',{type:'text',value:p.nota||'',placeholder:'Nota (se manda por mail)',maxlength:'200'});
       var set=function(estado){return function(){var b=this;run(b,function(){return call('adminPago',{id:id,pagoId:p.id,estado:estado,monto:Number(monto.value),nota:nota.value}).then(recargar)})}};
       var arch=[];if(p.archivo)arch.push(h('button',{class:'btn sm soft',onclick:function(){visor(id,p,0)}},'Ver comprobante'));
       (p.extra||[]).forEach(function(x,i){arch.push(h('button',{class:'btn sm soft',onclick:function(){visor(id,p,i+1)}},'Ver comprobante '+(i+2)))});
@@ -426,7 +427,7 @@ function detalle(id){
     var webBox=h('div',{class:'card'},h('div',{class:'bar'},h('b',null,susp?'Suspendida':'Activa'),h('span',{class:'chip '+(susp?'cancelada':'confirmada')},susp?'Apagada':'Funcionando')),
       h('p',{class:'small muted',style:'margin:.4rem 0'},susp?'Quien entre al sitio, al panel o a la reserva ve un cartel de "sitio suspendido". Los datos no se pierden.':'Si no paga, podés apagar la web y reactivarla cuando regularice. Los datos no se pierden.'),
       susp?null:motivo,h('div',{class:'acts'},h('button',{class:'btn sm '+(susp?'':'line'),style:susp?'':'color:var(--bad)',onclick:function(){var b=this;if(!susp&&!confirm('¿Suspender la web de "'+demo.nombre+'"? Se tapa con un cartel hasta que la reactives.'))return;run(b,function(){return call('adminWeb',{id:id,estado:susp?'activa':'suspendida',motivo:motivo.value}).then(function(){toast(susp?'Web reactivada':'Web suspendida','ok');recargar()})})}},susp?'Reactivar web':'Suspender web')));
-    var vf=h('input',{type:'date'}),vc=h('input',{type:'text',placeholder:'De qué es (ej: Mantenimiento anual)',maxlength:'80'}),vm=h('input',{type:'number',inputmode:'numeric',min:'0',placeholder:'Monto (opcional)'});
+    var vf=h('input',{type:'date'}),vc=h('input',{type:'text',placeholder:'De qué es (ej: Mantenimiento anual)',maxlength:'80'}),vm=h('input',{type:'text',inputmode:'numeric',min:'0',placeholder:'Monto (opcional)'});
     var venc=(ped.venc||[]).slice().sort(function(a,b){return a.hecho-b.hecho||(a.fecha<b.fecha?-1:1)});
     var vencBox=h('div',null,venc.length?venc.map(function(v){var d=diasVenc(v.fecha);return h('div',{class:'card',style:'margin-bottom:.5rem'},h('div',{class:'bar'},h('b',null,v.concepto),h('span',{class:'chip '+(v.hecho?'confirmada':d<0?'cancelada':'pendiente')},v.hecho?'Pagado':d<0?'Vencido':d<=10?'Próximo':'Programado')),
         h('p',{class:'small muted',style:'margin:.3rem 0'},fecha(v.fecha+'T12:00:00')+(v.monto?' · '+money(v.monto):'')+(v.hecho?'':' · '+textoVenc(v).replace(v.concepto+' · ',''))),

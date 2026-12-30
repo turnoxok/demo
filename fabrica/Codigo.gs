@@ -715,7 +715,8 @@ function pedidoGuardar_(b) {
   try {
     var ped = pedLeer_(id) || { id: id, nombre: demo.nombre, email: demo.email, whatsapp: demo.whatsapp || '', creado: new Date().toISOString(), items: {}, pagos: [] }, nuevos = [];
     var tienePlan = Object.keys(ped.items).some(function (k) { return PRODUCTOS[k] && PRODUCTOS[k].plan; });
-    if (!plan && !tienePlan) return { ok: false, mensaje: 'Elegí un plan.' };
+    if (!plan && !tienePlan && !dm) return { ok: false, mensaje: 'Elegí un plan.' };   /* un cliente con presupuesto a medida (sin plan) igual elige su dominio */
+    if (!plan && !tienePlan && dm && ped.dominio !== dm) nuevos.push('Dominio: ' + dm);
     ped.nombre = demo.nombre; ped.email = demo.email; ped.whatsapp = demo.whatsapp || '';
     if (plan && !tienePlan) { var PP = prods_(); ped.items[plan] = { estado: 'pedido', creado: new Date().toISOString(), total: PP[plan].total, sena: PP[plan].sena }; nuevos.push(PP[plan].nombre); }
     if (dm) {
