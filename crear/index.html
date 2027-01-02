@@ -450,7 +450,7 @@
       } catch (x) { $('proc').hidden = true; estado('Se cargaron los datos, pero el logo no: ' + (x && x.message || 'error') + ' Subilo a mano.', true); }
     }
     /* paso 4: mensajes de WhatsApp */
-    var MSG1 = function (id) { return 'Hola! Soy Ronaldo, de tuweeb \u{1F44B}\n\nPasó todo el año y vos aún sin tu sitio web... Mirá lo que hicimos en 3D con tu logo, a modo de demostración:\n\n\u{1F449} https://demo.tuweeb.com/?d=' + id + '\n\n¿Te imaginás tu salón en 3D con un sistema de reservas a medida?\n\n\u{1F389} Aprovechá la promo de fin de año con 20% OFF: con solo $60.000 congelás tu sitio web en 3D, con un sistema pensado exclusivamente para salones de fiestas infantiles y peloteros.\n\nRespondeme «quiero saber más» y te muestro!'; };
+    var MSG1 = function (id) { var n = ($('nombre').value || '').trim(); return 'Hola! Mi nombre es Ronaldo, de tuweeb \u{1F44B}\n\nTe paso una demostración de un sitio en 3D, animado, con tu logo y tus colores:\n\n\u{1F449} https://demo.tuweeb.com/?d=' + id + '\n\nCuenta con un sistema completo de reservas, invitaciones digitales, galería de fotos y mucho más.\n\n\u{1F389} Si te gusta, la podés reservar con solo $60.000 (PROMO POR 7 DÍAS, 20% OFF).\n\n¡Feliz 2027' + (n ? ', ' + n : '') + '!'; };
     var MSG2 = 'Tu respuesta automática en whatsapp podría quedar así! Te ahorras varias horas por día contestando.. \u{1F60C}';
     function tel() { var t = $('wsp').value.replace(/\D/g, ''); if (t && !/^54/.test(t)) t = '549' + t.replace(/^0+/, '').replace(/^(\d{2,4})15/, '$1'); return t; }
     var MOVIL = window.matchMedia && matchMedia('(pointer: coarse)').matches;
